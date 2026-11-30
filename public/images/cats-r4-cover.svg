@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">CATS-R4 architecture cover</title>
+  <desc id="desc">Blue and orange paper cutout diagram with data paths and context cards.</desc>
+  <rect width="1200" height="760" fill="#f7f2e8"/>
+  <path d="M72 124 1080 72l58 535-1007 65z" fill="#174fa3" opacity=".12"/>
+  <path d="m76 172 952-62 70 430-950 62z" fill="#fffcf5" stroke="#174fa3" stroke-width="6"/>
+  <path d="M118 240h870M132 315h824M146 390h778M160 465h730" stroke="#174fa3" stroke-width="3" opacity=".28" stroke-dasharray="10 16"/>
+  <g fill="#174fa3" stroke="#174fa3" stroke-width="5">
+    <rect x="164" y="282" width="148" height="116" rx="8"/>
+    <rect x="432" y="206" width="148" height="116" rx="8"/>
+    <rect x="700" y="350" width="148" height="116" rx="8"/>
+  </g>
+  <g fill="#fffcf5" font-family="Georgia,serif" font-weight="700" text-anchor="middle">
+    <text x="238" y="340" font-size="36">DATA</text>
+    <text x="506" y="264" font-size="31">CONTEXT</text>
+    <text x="774" y="408" font-size="35">READY</text>
+  </g>
+  <g stroke="#ef7752" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M313 340h112l-27-20m27 20-27 20"/>
+    <path d="M581 265h86l-27-20m27 20-27 20"/>
+    <path d="M848 408h116l-27-20m27 20-27 20"/>
+  </g>
+  <g fill="#ef7752" opacity=".85">
+    <circle cx="980" cy="174" r="28"/><circle cx="1060" cy="242" r="18"/><circle cx="975" cy="540" r="20"/>
+  </g>
+  <text x="118" y="648" fill="#174fa3" font-family="Arial,sans-serif" font-size="28" letter-spacing="5">CATS-R4 / ARCHITECTURE NOTES</text>
+</svg>

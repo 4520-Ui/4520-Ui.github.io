@@ -1,0 +1,58 @@
+---
+import { interests } from '../data/interests';
+import InterestIllustration from './InterestIllustration.astro';
+
+const destinations: Partial<Record<typeof interests[number]['id'], { href: string; label: string }>> = {
+  stories: { href: '#works-wall-title', label: '看看作品墙' },
+  reading: { href: '#books-wall-title', label: '翻翻我的书架' },
+};
+---
+<section class="interest-intro shell" aria-labelledby="interest-intro-title">
+  <header class="interest-intro-heading" data-reveal>
+    <h2 id="interest-intro-title">我把时间花在这些事上</h2>
+    <p class="supporting-copy">最近的兴趣，还有以后想尝试的事。</p>
+  </header>
+  <div class="interest-intro-grid">
+    {interests.map((interest, index) => <article class="interest-intro-item" data-reveal>
+      <div class="interest-intro-art" aria-hidden="true"><InterestIllustration kind={interest.id} /></div>
+      <div class="interest-intro-copy">
+        <p class="interest-intro-index"><span>{String(index + 1).padStart(2, '0')}</span>{interest.category}</p>
+        <h3>{interest.short}</h3>
+        <p class="interest-intro-description supporting-copy">{interest.description}</p>
+        {destinations[interest.id] && <a class="interest-intro-link" href={destinations[interest.id]!.href}>{destinations[interest.id]!.label}<span aria-hidden="true">↘</span></a>}
+      </div>
+    </article>)}
+  </div>
+</section>
+
+<style>
+  .interest-intro { padding-block: 0 64px; }
+  .interest-intro-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+  .interest-intro-heading h2 { font-size: 30px; line-height: 36px; letter-spacing: -.025em; }
+  .interest-intro-heading > p { color: var(--ink-soft); font-size: 14px; line-height: 20px; }
+  .interest-intro-grid { display: grid; gap: 16px; }
+  .interest-intro-item { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: start; gap: 16px; padding: 24px; background: var(--paper-white); border-radius: var(--radius); }
+  .interest-intro-art { width: 100%; aspect-ratio: 1; align-self: center; }
+  .interest-intro-index { display: flex; gap: 12px; margin-bottom: 8px; color: var(--ink-soft); font-size: 12px; line-height: 16px; }
+  .interest-intro-index > span { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .interest-intro-copy h3 { margin: 0 0 12px; font-size: 20px; line-height: 28px; }
+  .interest-intro-description { max-width: 36em; color: var(--ink-soft); font-size: 14px; line-height: 24px; }
+  .interest-intro-link { display: inline-flex; align-items: center; gap: 12px; margin-top: 16px; padding-block: 8px; font-size: 14px; line-height: 20px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; transition: color .3s var(--ease-out), transform .5s var(--ease-out); }
+  .interest-intro-link > span { transition: transform .5s var(--ease-out); }
+  .interest-intro-link:hover { color: var(--ink-dark); }
+  .interest-intro-link:hover > span { transform: translate(2px, 2px); }
+  .interest-intro-link:active { transform: translateY(1px); }
+  @media (min-width: 640px) {
+    .interest-intro-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+    .interest-intro-item { grid-template-columns: minmax(0, 1fr); grid-template-rows: 96px 1fr; gap: 16px; }
+    .interest-intro-art { width: 96px; }
+    .interest-intro-copy h3 { font-size: 24px; line-height: 32px; }
+  }
+  @media (min-width: 1024px) {
+    .interest-intro-item { grid-template-columns: 128px minmax(0, 1fr); grid-template-rows: auto; gap: 24px; padding: 32px; }
+    .interest-intro-art { width: 128px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .interest-intro-link, .interest-intro-link > span { transition: none; }
+  }
+</style>

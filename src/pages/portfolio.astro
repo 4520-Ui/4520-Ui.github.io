@@ -1,0 +1,98 @@
+---
+import { pageDescriptions } from '../data/site';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import { allProjects, url } from '../lib/site';
+import { portfolioDomains, portfolioRoles, portfolioIntroduction } from '../data/portfolio';
+interface Props { legacyAlias?: boolean }
+const { legacyAlias = false } = Astro.props;
+const projects = await allProjects();
+const domains = portfolioDomains.map(domain => {
+  const matching = projects.filter(project => project.data.category === domain.id);
+  return { ...domain, projects: matching, count: matching.length };
+});
+---
+<BaseLayout title="作品集" description={pageDescriptions.portfolio} noindex={legacyAlias} canonicalPath={url('/portfolio/')}>
+  <div class="portfolio-page">
+    <header class="portfolio-intro portfolio-shell">
+      <p class="folio-kicker"><span>02</span> WORKS / 想法落在纸上，也落在实践里</p>
+      <h1>作品集<span class="title-dot" aria-hidden="true">。</span></h1>
+      <p class="portfolio-role">我是一名 <span data-role-word>{portfolioRoles[0]!.text}</span><span class="type-caret" aria-hidden="true"></span></p>
+      <div class="slanted-statement"><div>
+        {portfolioIntroduction.map(paragraph => <p>{paragraph.map(part => part.tone ? <strong class={`ink-${part.tone}`}>{part.text}</strong> : part.text)}</p>)}
+      </div></div>
+      <nav class="domain-index" aria-label="作品领域">
+        {domains.map((domain, index) => <a class={`domain-index-item domain-${domain.color}`} href={`#${domain.id}`}>
+          <div class="domain-index-top"><span class="domain-number">{index + 1}</span><h2>{domain.title}</h2><span class="domain-count">{domain.count ? `${domain.count} 个项目` : '整理中'} <span aria-hidden="true">→</span></span></div>
+          <p>{domain.description}</p>
+        </a>)}
+      </nav>
+    </header>
+    {domains.map((domain, index) => <section id={domain.id} class={`portfolio-domain portfolio-shell domain-${domain.color}`} aria-labelledby={`${domain.id}-title`} data-reveal>
+      <h2 id={`${domain.id}-title`} class="domain-heading"><span>{index + 1}</span>{domain.title}</h2>
+      <div class="domain-rule"><h3>{domain.subtitle}</h3><span aria-hidden="true"></span><b>{domain.count}</b></div>
+      {domain.projects.length > 0 ? <div class:list={['domain-projects', { 'featured-projects': domain.id === 'cpu' }]}>{domain.projects.map(project => <ProjectCard project={project} featured={domain.id === 'cpu'} />)}</div> : <div class={`pending-project pending-${domain.color}`}>
+        <div class="pending-art" aria-hidden="true">{domain.id === 'fpga' ? <><span class="logic-cell">RTL</span><span class="logic-cell">I/O</span><span class="logic-cell">CLK</span></> : domain.id === 'ai' ? <><span>Q</span><span>×</span><span>K</span><span>→</span><span>V</span></> : domain.id === 'cpu' ? <><span>IF</span><span>→</span><span>WB</span></> : <><span class="terminal-prompt">$</span><span>learn. build. share.</span><span class="terminal-cursor">_</span></>}</div>
+        <div><p class="pending-label">资料整理中</p><h3>{domain.title}</h3><p>{domain.description}</p><span class="pending-footnote">已有可公开的项目材料后更新</span></div>
+      </div>}
+    </section>)}
+    <section class="project-library" aria-labelledby="library-title" data-reveal>
+      <div class="project-library-heading"><div class="project-library-title"><span aria-hidden="true">5</span><i aria-hidden="true"></i><h2 id="library-title">项目库<span>（{projects.length}）</span></h2></div><label class="size-control">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6" /></svg>
+        <input id="project-size" type="range" min="200" max="600" step="10" value="400" aria-label="项目卡片大小" />
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M9 21H3v-6m12 6h6v-6" /></svg>
+      </label></div>
+      <div class="project-library-grid" data-card-mode="full">{projects.map(project => <ProjectCard project={project} library />)}</div>
+    </section>
+  </div>
+</BaseLayout>
+<script>
+  import { portfolioRoles } from '../data/portfolio';
+  const role = document.querySelector<HTMLElement>('[data-role-word]');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (role && !reduced.matches) {
+    const words = portfolioRoles.map((entry, index) => ({ ...entry, color: index % 2 ? 'var(--ink)' : 'var(--accent)' }));
+    let wordIndex = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const cycle = () => {
+      if (document.hidden || reduced.matches) { timer = setTimeout(cycle, 1800); return; }
+      let current = role.textContent || '';
+      const remove = () => {
+        current = current.slice(0, -1);
+        role.textContent = current;
+        if (current) timer = setTimeout(remove, Math.min(40, 300 / words[wordIndex]!.text.length));
+        else {
+          wordIndex = (wordIndex + 1) % words.length;
+          role.parentElement?.style.setProperty('--role-color', words[wordIndex]!.color);
+          let count = 0;
+          const type = () => {
+            role.textContent = words[wordIndex]!.text.slice(0, ++count);
+            if (count < words[wordIndex]!.text.length) timer = setTimeout(type, Math.min(85, 600 / words[wordIndex]!.text.length));
+            else timer = setTimeout(cycle, 1800);
+          };
+          timer = setTimeout(type, Math.min(85, 600 / words[wordIndex]!.text.length));
+        }
+      };
+      remove();
+    };
+    timer = setTimeout(cycle, 2200);
+    window.addEventListener('pagehide', () => clearTimeout(timer), { once: true });
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) {
+        clearTimeout(timer);
+        role.textContent = words[0]!.text;
+        role.parentElement?.style.setProperty('--role-color', words[0]!.color);
+      }
+    });
+  }
+  const size = document.querySelector<HTMLInputElement>('#project-size');
+  const grid = document.querySelector<HTMLElement>('.project-library-grid');
+  function updateCardSize() {
+    if (!size || !grid) return;
+    const width = Number(size.value);
+    grid.style.setProperty('--project-size', `${width}px`);
+    grid.dataset.cardMode = width >= 340 ? 'full' : width >= 240 ? 'compact' : 'minimal';
+  }
+  size?.addEventListener('input', updateCardSize);
+  updateCardSize();
+</script>

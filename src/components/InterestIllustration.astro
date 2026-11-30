@@ -1,0 +1,16 @@
+---
+import { Image } from 'astro:assets';
+import movement from '../assets/interests/fitness.webp';
+import stories from '../assets/interests/stories.webp';
+import reading from '../assets/interests/reading.webp';
+import conversation from '../assets/interests/conversation.webp';
+
+const artwork = { movement, stories, reading, conversation };
+interface Props { kind: keyof typeof artwork; compact?: boolean }
+const { kind, compact = false } = Astro.props;
+---
+<Image src={artwork[kind]} alt="" width={192} widths={[96, 192, 384]} sizes={compact ? '64px' : '(min-width: 1024px) 128px, (min-width: 640px) 96px, 80px'} format="webp" loading="lazy" decoding="async" class="interest-illustration" />
+
+<style>
+  .interest-illustration { width: 100%; height: 100%; object-fit: contain; }
+</style>

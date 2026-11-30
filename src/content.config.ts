@@ -7,6 +7,7 @@ const projects = defineCollection({
   schema: z.object({
     title: z.string(), slug: z.string(), summary: z.string(), date: z.coerce.date(),
     period: z.string().optional(), role: z.string(), status: z.string(),
+    category: z.enum(['cpu', 'fpga', 'ai', 'systems']).default('cpu'),
     tags: z.array(z.string()).default([]), featured: z.boolean().default(false),
     order: z.number().default(0), cover: z.string(),
     links: z.array(z.object({ label: z.string(), url: z.url() })).default([]),

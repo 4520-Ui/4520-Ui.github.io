@@ -1,9 +1,26 @@
 ---
+import { Image } from 'astro:assets';
+import { brand } from '../data/brand';
 import { profile } from '../data/profile';
+import { site } from '../data/site';
+import { home } from '../data/home';
 import { url } from '../lib/site';
-import Icon from './Icon.astro';
 ---
-<footer class="site-footer">
-  <div class="shell footer-top"><div><a class="wordmark" href={url('/')}>leo<span>✳</span></a><p>小屋随时开门，好奇心永不打烊。</p></div><a class="footer-email" href={`mailto:${profile.email}`}>下次带个新想法来 <Icon name="diagonal"/></a></div>
-  <div class="shell footer-bottom"><span>© {new Date().getFullYear()} {profile.name} · Leo</span><span>MADE OF LITTLE DISCOVERIES</span><a href={url('/contact/')}>保持联系 <span aria-hidden="true">↗</span></a></div>
+<footer class="site-footer editorial-shell">
+  <div class="footer-top">
+    <div class="footer-hello"><Image src={brand.avatar} width={90} height={90} densities={[1,2]} alt={brand.avatarAlt} format="webp" loading="lazy"/><div><p class="eyebrow">THANKS FOR STOPPING BY</p><h2>翻到这里，交个朋友吧。</h2><a class="footer-email" href={`mailto:${profile.email}`}>{profile.email} ↗</a></div></div>
+    <nav aria-label="页脚导航">{site.navigation.map(item => <a href={url(item.href)}>{item.label}</a>)}<a href={url('/contact/')}>联系我 ↗</a><a href={site.github} target="_blank" rel="noopener noreferrer">GitHub ↗</a></nav>
+  </div>
+  <div class="footer-bottom"><span>© {new Date().getFullYear()} {home.name}</span><span>保持好奇，下一页见。</span><a href="#main">回到页首 ↑</a></div>
 </footer>
+<style>
+.site-footer{border-top:1.5px solid var(--ink);padding-block:38px 20px;margin-top:40px}
+.footer-top{display:flex;justify-content:space-between;gap:50px;align-items:center;padding-bottom:36px}
+.footer-hello{display:flex;align-items:center;gap:20px}.footer-hello img{width:86px;height:86px;flex:none;border-radius:var(--radius)}
+.footer-hello .eyebrow{font-size:9px;letter-spacing:.16em;margin-bottom:6px}
+.footer-hello h2{font-size:23px;margin-bottom:10px}.footer-email{font-size:13px;color:var(--ink-soft);border-bottom:1px solid var(--line)}
+nav{display:grid;grid-template-columns:repeat(3,auto);gap:15px 30px;font-size:13px;font-weight:550}
+nav a:hover,.footer-bottom a:hover{color:var(--accent)}
+.footer-bottom{display:flex;justify-content:space-between;gap:20px;border-top:1px solid var(--line);padding-top:18px;font-size:11px;letter-spacing:.05em}
+@media(max-width:767px){.site-footer{margin-top:56px}.footer-top{flex-direction:column;align-items:stretch;gap:30px}.footer-hello{gap:12px}.footer-hello img{width:65px;height:65px}.footer-hello h2{font-size:19px}.footer-bottom{flex-wrap:wrap;gap:12px}.footer-bottom>span:nth-child(2){display:none}nav{grid-template-columns:repeat(3,1fr);gap:16px}}
+</style>

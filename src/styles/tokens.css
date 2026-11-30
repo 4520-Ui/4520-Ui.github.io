@@ -1,0 +1,18 @@
+:root {
+  --ink:#174fa3; --ink-dark:#142b4b; --ink-soft:#58667a;
+  --accent:#ef7752; --paper:#f7f2e8; --paper-white:#fffcf5; --surface:#fffcf5;
+  --line:color-mix(in srgb,var(--ink) 48%,transparent);
+  /* Blue carries structure; orange is the single visual accent. */
+  --cream:var(--paper); --charcoal:var(--ink-dark);
+  --page-bg:var(--paper); --page-ink:var(--ink);
+  /* Manrope and Poppins keep Latin labels crisp; Noto covers Chinese glyphs. */
+  --font-body:'Manrope Variable','Noto Sans SC Variable','Avenir Next',system-ui,sans-serif;
+  --font-supporting:'PingFang SC',-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei','Noto Sans SC Variable',sans-serif;
+  --font-display:'Poppins','Noto Serif SC Variable','Songti SC',Georgia,serif;
+  --font-art:'Poppins','Noto Serif SC Variable','STKaiti','Kaiti SC',cursive;
+  --font-sans:var(--font-body); --ease-out:cubic-bezier(.22,1,.36,1);
+  --header-height:78px; --border-width:1px; --radius:4px;
+  --shadow-color:rgb(34 48 67 / .12);
+  --ink-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cfilter id='ink'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.68' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1 0 0 0 -.40'/%3E%3C/filter%3E%3Cpath d='M0 0h180v180H0z' fill='%23fff' filter='url(%23ink)'/%3E%3C/svg%3E");
+}
+@media(max-width:639px){:root{--header-height:68px}}

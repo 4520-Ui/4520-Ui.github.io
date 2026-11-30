@@ -1,61 +1,142 @@
-# Leo 的奇想小屋
+# Evan Wu · 个人网站
 
-一个可以随便逛逛的中文个人小世界，包含手记、生活、作品与联系方式。首页采用原创幻想插画、纸张和书页式章节，附带漫游签、暖光和纸飞机小互动。使用 Astro 7、TypeScript 和 CSS 构建静态页面，Markdown 通过 unified 处理，部署到 GitHub Pages。Obsidian 是笔记的编辑来源，网站保存经过筛选的公开快照。
+Evan Wu 的个人主页、作品集与技术记录。当前采用用户通过设计访谈选定的 **02「趣味拼贴」**：蓝橙套印、纸刊标题、便签与纸贴标签，原有动漫 IP 作为页边小编辑。首页侧重个人介绍、经历和技能，最下方是一款真正可玩的纸上跑酷。
 
-## 本地运行
+原创改版说明、选定视觉稿和参考分析保存在本机 `docs/`。
 
-需要 **Node.js 24** 和 npm。在网站仓库根目录执行：
+使用 **Astro 7 + TypeScript + 原生 CSS** 静态生成，通过 GitHub Actions 发布到 GitHub Pages。Obsidian 负责笔记写作，网站保存经过筛选的公开快照。正式地址为 [Evan Wu 个人网站](https://4520-ui.github.io/)。
+
+## 安装与启动
+
+需要 **Node.js 24** 和 npm。请在包含本文件的 `personal-site/` 目录运行：
 
 ```sh
+node --version
 npm ci
 npm run dev
 ```
 
-浏览器打开终端显示的本地地址。提交前运行：
+默认地址为 `http://127.0.0.1:4321/`。端口被占用时，Astro 会选择下一个可用端口；以终端显示的地址为准。本次改版预览使用 **4323**。也可以显式指定：
 
 ```sh
-npm test
+npm run dev -- --port 4323
+```
+
+构建静态文件与预览构建结果：
+
+```sh
 npm run build
 npm run preview
 ```
 
-`build` 包含 Astro 类型检查，生成结果位于 `dist/`。`test` 验证 Markdown 渲染、公开笔记筛选、附件与双链转换、下架及失败时保留旧快照等行为。
+构建输出在 `dist/`。`build` 会先运行 Astro / TypeScript 检查；默认没有生产域名配置时使用本地 canonical，并对本地页面设置 `noindex`。
 
-## 修改网站内容
+## 页面结构
 
-| 内容 | 编辑位置 |
+| 路径 | 内容 |
 | --- | --- |
-| 个人介绍、经历、技能、邮箱与社交链接 | `src/data/profile.ts` |
-| 项目介绍 | `src/content/projects/`，参考已有项目的 Markdown 属性 |
-| 动漫头像与人物素材 | `src/assets/profile/avatar.png`、`character.png` |
-| 项目封面、社交分享封面 | `public/images/`、`public/social-cover.png` |
-| 幻想小屋主视觉 | `src/assets/studio/studio-dream.png` |
-| 颜色、排版与响应式样式 | `src/styles/global.css`、`studio.css`、`interiors.css` |
-| 漫游签问题与样式 | `src/components/WanderingNote.astro` |
-| 公开笔记 | 在 Obsidian 中编辑，再使用下文的发布流程 |
+| `/` | 自我介绍、经历、技能纸贴、当前项目和页底纸上跑酷 |
+| `/portfolio/` | 四个项目领域、项目展示和可调尺寸的项目库 |
+| `/projects/<slug>/` | 项目详情、正文和目录 |
+| `/aboutme/` | 兴趣拼贴、图片作品墙、动画与游戏区、阅读书墙、兴趣筛选、低调角落档案 |
+| `/notes/` | 全部公开记录 |
+| `/notes/knowledge/` | 按主题筛选的知识分享 |
+| `/notes/journal/` | 按时间排列的成长记录 |
+| `/notes/<slug>/` | 正文、目录、标签、更新日期、关联与反向链接 |
+| `/contact/` | 邮箱、复制邮箱和 GitHub 入口 |
+| `/404.html` | 静态托管可用的错误页 |
 
-项目和笔记的 `slug` 决定网址。改标题或文件名时保留 `slug`，可以继续使用原有链接。项目中的日期、个人职责与成果应以真实材料为准。
+主导航包含首页、作品集、记录、关于我；联系方式从页脚进入。旧版 `/projects/` 与 `/about/` 保留兼容页面，既有笔记的稳定网址不变。
 
-初始内容包含一项由简历确认的 RISC-V 五级流水线 CPU 项目，以及围绕本站用途整理的两篇开篇笔记；尚未提供的性能数据与项目细节没有补写。人物素材沿用用户提供的个人 IP 设计成果，这套素材此前由内置 image_gen 生成。原始简历和生活照片未包含在网站中。
+## 项目组织
 
-主视觉以既有动漫角色为参考，由内置 image_gen 生成。完整提示词和素材记录位于 `design/illustration-prompts.md`；云鲸、行星盆栽等为幻想设计，并非个人经历。首页的漫游签不保存访客信息，动画尊重系统“减少动态效果”设置，没有背景音或强制游戏流程。
+```text
+personal-site/
+├── .github/workflows/deploy.yml    # GitHub Pages 构建与部署
+├── docs/                           # 本机参考分析、决策、视觉审查、素材清单
+│   └── screenshots/               # 参考与本站截图，不参与网页构建
+├── examples/web-publish/           # 默认不发布的 Obsidian 模板
+├── public/                         # 自有 SVG、分享封面、字体许可、公开附件
+├── scripts/obsidian/               # 本地内容筛选与导出工具
+├── src/
+│   ├── assets/profile/            # 原始头像与透明跑酷动作条
+│   ├── components/                # 导航、页脚、卡片、首页与游戏组件
+│   ├── content/projects/          # 手工维护的项目 Markdown
+│   ├── content/notes/             # 自动生成的公开笔记快照
+│   ├── data/                      # 身份、首页、领域、兴趣配置
+│   ├── generated/                 # 笔记引用关系
+│   ├── layouts/                   # 全局与文章布局
+│   ├── pages/                     # 静态路由
+│   ├── plugins/                   # Markdown、Callout、Mermaid 处理
+│   ├── scripts/                   # 页面交互、跑酷逻辑与独立物理模块
+│   └── styles/                    # 字体、设计变量、公共与页面样式
+├── tests/                          # 内容、游戏与浏览器测试
+├── astro.config.mjs
+├── playwright.config.ts
+├── PROGRESS.md                     # 本机任务进度
+└── README.md
+```
 
-联系页使用配置的公开邮箱和复制邮箱按钮。这是静态网站，没有服务端表单收件功能。需要添加公开简历时，将适合公开的 PDF 放入 `public/`，再填写 `profile.resumeUrl`。
+## 修改个人信息与视觉
 
-## 从 Obsidian 发布笔记
+| 要修改的内容 | 文件 |
+| --- | --- |
+| 姓名、邮箱、教育背景与基本资料 | `src/data/profile.ts` |
+| 网站简介、各页SEO摘要、GitHub、主导航与页脚简介 | `src/data/site.ts`；站点姓名默认从 `profile.ts` 生成 |
+| 首页标题、介绍要点、经历、技能 | `src/data/home.ts` |
+| 作品领域名称、顺序、介绍段落、打字机角色 | `src/data/portfolio.ts` |
+| 兴趣卡片、动漫/书籍收藏、分类、标签与旅程文字 | `src/data/interests.ts` |
+| 主题颜色、字体、尺寸与动效变量 | `src/styles/tokens.css` |
+| 公共样式、响应式基础 | `src/styles/global.css` |
+| 作品、关于、联系、笔记与文章样式 | `src/styles/pages.css` |
+| 头像与形象 IP 原图 | `src/assets/profile/leo-ip.png`，统一入口为 `src/data/brand.ts` |
+| 浏览器图标、Apple图标与社交分享图片 | 从 `brand.avatar` 经 Astro 自动生成，无需维护多份素材 |
 
-在自己的知识库中建立以下公开成稿区：
+首页技能的 `practiced` 用于区分已有实践与正在学习，请按真实情况维护。纸上跑酷的最高纪录保存在访客本机浏览器中，不依赖账户或服务端；旧全站等级条和游戏换色机制已撤下。
+
+头像使用用户在2026-10-26提供的蓝橙双色原图，保留纸张底纹与原始配色。导航、关于、页脚、浏览器图标、Apple图标和社交分享统一从 `brand.ts` 读取；替换原图后重新构建即可同步更新。Astro仅生成所需尺寸，不对头像做灰度、滤色或混色处理。
+
+修改 `profile.name` 和 `profile.displayName` 会同步头像说明、关于标题、联系署名、文章作者及各页摘要中的姓名。刊头、页脚英文署名与首页英文姓名统一从 `home.name` 读取；首页大标题、便签短句和介绍在 `home.ts` 中维护。关于页语录位于 `src/pages/aboutme.astro`。
+
+卡片摘要与简短说明使用 `supporting-copy` 类，字体由 `tokens.css` 的 `--font-supporting` 单独管理：Mac 优先苹方常规体，其他平台使用系统中文字体回退。此类只设置字体和字重；字号、颜色和行距由原组件维护，标题、导航、代码和文章正文沿用原字体。
+
+2026-11-01 按用户要求，知识文章改为直接导入完整 Obsidian 原稿，取代此前的个人经验梗概。四篇来源、哈希、章节和代码块核对记录保存在本机 `docs/ARTICLE_IMPORT_AUDIT.md`。原稿正文没有做 humanizer 重写；humanizer 仅用于页面介绍、列表摘要和建站说明。原知识库保持只读，修改文章时应先更新来源，再导入网站副本。当前三篇主题原稿尚在原知识库的整理区，后续接入 `Web-Publish` 时需按 slug 对齐这些完整正文；不要用旧的摘要稿覆盖它们。
+
+跑酷动作条为 `src/assets/profile/leo-runner.png`，按横向四等分读取：跑步 A、跑步 B、跳跃、摔倒。组件通过 Astro 生成 1200px 宽的透明 WebP，避免把约 2MB 的原始 PNG 直接发送给访客。`src/scripts/games/runner-physics.ts` 管理跳跃、障碍、折页、收集与难度；`paper-run.ts` 管理画布、暂停和本机纪录（键 `leo.paper-run.v1`）。角色素材与字体来源保存在本机 `docs/ASSETS.md`。
+
+当前公开两个项目：**RISC-V 五级流水线 CPU** 与 **CATS-R4 架构整理**。CATS-R4 只呈现第二层架构说明，不写入比赛来源、内部路径、团队信息或未核实指标。关于页的动画、游戏和书籍精选使用少量可追溯的 Steam、AniList、Open Library 图片；当前 19 部动漫、3 个游戏和 13 本书均有图片；其中四张中文书封来自已核对书目对应的书店商品页。图片来源与页面入口见 `public/licenses/interest-sources.md`。个人原始简历与完整 Obsidian 知识库均不在网站仓库内。
+
+## 添加或更新项目
+
+项目放在 `src/content/projects/`，可复制 `riscv-pipeline.md` 或 `cats-r4.md` 作为格式参考。顶部属性由 `src/content.config.ts` 验证：
+
+| 属性 | 说明 |
+| --- | --- |
+| `title`、`summary` | 标题与摘要 |
+| `slug` | 唯一稳定网址标识，改名时保持不变 |
+| `date` | 发布日期，`YYYY-MM-DD` |
+| `period` | 项目时间或阶段，可选 |
+| `role`、`status` | 本人职责与当前状态 |
+| `category` | `cpu`、`fpga`、`ai`、`systems`；省略时为 `cpu` |
+| `tags` | 标签数组 |
+| `order` | 展示顺序，数值越小越靠前 |
+| `cover` | 公开封面路径，例如 `/images/riscv-cover.svg` |
+| `links` | 外部链接数组，每项含 `label` 与完整 `url`；无链接时用 `[]` |
+
+项目正文使用 Markdown。项目所属分区及数量会依据 `category` 自动更新；只有没有项目的分区显示“资料整理中”。封面放在 `public/images/` 或由适合的内容路径引用，不要搬用参考作者的项目媒体。
+
+## 从 Obsidian 发布知识与成长记录
+
+Obsidian 原库与网站分开存放。在知识库中建立公开成稿目录：
 
 ```text
 Web-Publish/
-├── knowledge/   # 知识分享，可按主题继续分目录
-├── journal/     # 成长记录
-└── assets/      # 准备公开的图片与 PDF
+├── knowledge/    # 知识分享，可以继续按主题分子目录
+├── journal/      # 成长记录
+└── assets/       # 准备公开的图片与 PDF
 ```
 
-可参考 `examples/web-publish/` 中默认关闭发布的模板。首次接入时，先将仍需保留的站内笔记原稿放进相应目录，保持原来的 `slug`；同步会用来源目录中的公开内容替换受管理的快照。
-
-在网站根目录创建 `.obsidian-publish.local.json`，填写本机的实际路径。此配置已被 Git 忽略：
+参考 `examples/web-publish/` 的模板。在网站根目录创建 `.obsidian-publish.local.json`，填写本机实际目录；这个配置已被 Git 忽略：
 
 ```json
 {
@@ -63,55 +144,119 @@ Web-Publish/
 }
 ```
 
-每篇文章需要 `title`、`slug`、`summary`、`date`；`tags` 和 `updated` 可选。整理完成后，在 Obsidian 属性中开启 `publish`。只有指定目录内 `publish: true` 的笔记会参与发布。
+笔记通过 Obsidian 属性填写 `title`、`slug`、`summary`、`date`，以及可选的 `updated`、`tags`。类型由所在的 `knowledge/` 或 `journal/` 决定。只有明确写入 `publish: true` 的笔记才会进入网站公开快照；没有这个属性的笔记不会被导出。
 
 ```sh
-# 只检查并查看新增、修改、下架清单
+# 只检查，显示新增、修改、下架清单，不写文件
 npm run obsidian:check
 
-# 检查通过后更新网站快照
+# 检查通过后同步公开快照
 npm run obsidian:sync
 
-# 同步并启动本地网页预览
+# 同步后启动本地网站
 npm run obsidian:preview
 ```
 
-工具不会自动提交、推送或修改 Obsidian 原稿。`src/content/notes/`、`public/published-assets/` 与 `src/generated/note-graph.json` 由它管理，不要在这些位置维护另一份笔记。
+也可通过 `npm run obsidian:check -- --source /absolute/path/to/Web-Publish` 临时指定目录。
 
-支持 Markdown、公开笔记双链、显示别名、标题锚点、图片尺寸、PDF 链接、Callout、代码、数学公式和 Mermaid。整篇笔记嵌入、块引用、Dataview、原始 HTML、Canvas 和 Excalidraw 需要先整理成静态正文、公开链接或图片。具体属性、路径解析与错误处理见 [Obsidian 发布工具说明](scripts/obsidian/README.md)。
+导出器只处理指定目录中已开启发布的笔记，只复制它们实际引用的附件。它管理 `src/content/notes/`、`src/generated/note-graph.json` 和 `public/published-assets/`，不反向修改 Obsidian、不自动提交或推送 Git。请在原稿里修改这些笔记，避免同时维护两份内容。
 
-只把筛选后的公开快照提交到网站仓库；不要上传整个知识库。关闭发布开关、删除或移出公开目录后，下一次同步与部署会下架相应页面；Git 历史及外部缓存不会因此自动清除。
+已支持双链、别名、中文标题锚点、关联和反向链接、图片尺寸、表格、代码、脚注、Callout、KaTeX 公式和 Mermaid 图表。引用私有笔记、缺失附件、重名目标、重复 slug 或不支持的嵌入会产生清楚的校验错误；常规校验失败保留旧快照。具体限制与恢复边界见 [发布工具说明](scripts/obsidian/README.md)。
 
-## 预览后提交与部署
+重命名时保持 `slug` 不变；基于文件名的双链仍需由 Obsidian 更新，或在原稿保留旧名别名。关闭发布、删除或移出公开区后，下次成功同步会清除当前快照；Git 历史和外部缓存不会因此自动消失。
 
-默认部署目标为 [4520-ui.github.io](https://4520-ui.github.io/)，对应个人主页仓库 `4520-ui.github.io`。首次设置仓库后，在 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。
-
-确认本地网页、测试、构建及文件变更正确后，再手动提交。例如仅更新公开内容时：
+## 检查与浏览器测试
 
 ```sh
-git status --short
-git diff --stat
-git diff
-git add src public
-git diff --cached
-git commit -m "更新公开内容"
-git push origin main
+npm run check
+npm test
+npm run build
 ```
 
-`.github/workflows/deploy.yml` 在推送 `main` 后运行校验并部署；Pull Request 仅做校验，也支持从 Actions 页面手动触发。部署使用 GitHub Pages 返回的正式域名和路径。查看 Actions 的完成状态，再检查线上页面；构建失败时不会替换上一版成功发布的网站。
+`check` 执行 Astro / TypeScript 检查，`test` 运行有明确断言的单元测试；没有单独引入一个空的 lint 步骤。`build` 自带类型检查。
 
-### 正式域名与子路径
-
-`SITE_URL` 设置站点的**域名来源**，不包含项目路径；`BASE_PATH` 设置站点路径。下列命令适用于 macOS / Linux：
+首次使用 Playwright 时安装其 Chromium 浏览器：
 
 ```sh
-# 个人主页仓库：域名根路径
+npx playwright install chromium
+```
+
+E2E 测试需要一个已经启动的本地网站。保持一个终端运行 `npm run dev`，在另一个终端运行：
+
+```sh
+npm run test:e2e
+
+# 网站实际使用 4323 时
+E2E_BASE_URL=http://127.0.0.1:4323 npm run test:e2e
+```
+
+`playwright.config.ts` 默认使用 `http://127.0.0.1:4321`。已有独立 Chromium 时可以用 `PLAYWRIGHT_EXECUTABLE_PATH` 指定浏览器可执行文件。测试覆盖路由、响应式、导航、交互和资源。改版验收与截图审查保存在本机 `docs/REDESIGN_REPORT.md`。
+
+可重复生成三视口截图和 DOM 尺寸：
+
+```sh
+E2E_BASE_URL=http://127.0.0.1:4323 node --import tsx scripts/visual-audit.ts review
+```
+
+输出为 `docs/screenshots/redesign/review/`，覆盖首页、作品、关于、记录、笔记、联系和实际游戏画面。脚本逐张滚动并等待可见图片解码，避免懒加载图片在长截图中留白；关于页另生成兴趣介绍区的局部截图。需先安装 Playwright 浏览器。
+
+运行时来源和历史验收记录保存在本机 `docs/TEST_REPORT.md`。构建预览使用 `npm run preview -- --port 4399`，只监听回环地址。完整 E2E 通过 Astro 预览测试，包括自定义 404。
+
+如果当前 macOS 环境没有可用的 Playwright Chromium，可以使用系统 Safari WebDriver 做本批次的本地内容与响应式抽查。先在 Safari 设置中允许远程自动化，再启动本地静态目录：
+
+```sh
+python3 -m http.server 4399 --directory dist
+safaridriver -p 4444
+python3 scripts/safari-audit.py --base-url http://127.0.0.1:4399
+```
+
+脚本只访问本机页面，输出 `docs/screenshots/content-audit/` 下的三视口截图与 `report.json`；它是 Chromium E2E 的环境备用检查，不替代完整 Playwright 套件。
+
+静态构建后可检查 HTML、图片、字体、游戏动作图和中文锚点；子路径构建时把对应前缀作为参数：
+
+```sh
+python3 scripts/check-build.py /
+python3 scripts/check-build.py /personal-site/
+```
+
+## GitHub Pages 部署
+
+发布仓库为 `4520-Ui/4520-Ui.github.io`。检查 Git 差异、测试与构建后，推送 `main` 会触发正式部署。
+
+仓库 **Settings → Pages → Build and deployment → Source** 应选择 **GitHub Actions**。已有 `.github/workflows/deploy.yml`：
+
+- `main` 推送与 Pull Request 执行安装、单元测试和构建检查。
+- 非 Pull Request 的运行通过 `configure-pages` 获取正式域名与路径，再构建、上传并部署。
+- 支持从 Actions 页面手动触发。
+- 当前工作流中的验证不代替本地浏览器视觉审查；构建失败不会替换上一版成功发布的网站。
+
+本地模拟正式域名和子路径：
+
+```sh
+# 个人主页仓库，域名根路径
 SITE_URL=https://4520-ui.github.io BASE_PATH=/ npm run build
 
-# 普通项目仓库，例如仓库名为 personal-site
+# 普通项目仓库，例如仓库名 personal-site
 SITE_URL=https://4520-ui.github.io BASE_PATH=/personal-site/ npm run build
 ```
 
-正式部署由 Actions 自动设置这两个值。无配置时使用 `http://localhost:4321` 与 `/`，本地页面带 `noindex`，避免将预览地址当成正式站点。修改子路径后应检查导航、文章链接、图片和分享封面都包含正确前缀。
+`SITE_URL` 只填写域名来源，不包含项目路径；`BASE_PATH` 单独填写路径。正式 Actions 构建会使用 GitHub Pages 输出的实际值。更改路径后检查导航、笔记链接、图片、canonical、站点地图与404页面。
 
-日常维护流程：**在 Obsidian 或对应资料文件中编辑 → 检查与预览 → 测试和构建 → 查看 Git 变更 → 手动推送 → 确认线上结果**。
+## 本地设计与验收资料
+
+- 原创改版说明与范围 `docs/REDESIGN_BRIEF.md`
+- 改版验收、测试与已知限制 `docs/REDESIGN_REPORT.md`
+- 风格访谈与选择记录 `docs/STYLE_DISCOVERY.md`
+- 参考网站分析 `docs/REFERENCE_ANALYSIS.md`
+- huxx 关于页图片墙与响应式分析 `docs/HUXX_ABOUTME_ANALYSIS.md`
+- 公开样式与交互证据 `docs/reference-source-notes.md`
+- 实施计划 `docs/IMPLEMENTATION_PLAN.md`
+- 设计与工程决策 `docs/DECISIONS.md`
+- 视觉审查与修正记录 `docs/VISUAL_AUDIT.md`
+- 工程测试结果与已知限制 `docs/TEST_REPORT.md`
+- 目标逐项验收 `docs/COMPLETION_AUDIT.md`
+- 素材来源与许可 `docs/ASSETS.md`
+- 任务进度 `PROGRESS.md`
+- 内容与关于页重做计划 `docs/CONTENT_REWRITE_PLAN.md`
+
+参考站的照片、头像、个人文案、公司标志、项目封面和收藏数据没有移入网站。`docs/screenshots/reference/` 只记录历史比对证据，不作为网页资源；当前原创改版截图放在 `docs/screenshots/redesign/`，之前的重建截图保存在 `docs/screenshots/implementation/`。

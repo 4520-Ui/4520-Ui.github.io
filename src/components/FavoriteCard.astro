@@ -1,0 +1,25 @@
+---
+import type { FavoriteWork } from '../data/interests';
+import { url } from '../lib/site';
+
+interface Props {
+  work: FavoriteWork;
+  index: number;
+  loading?: 'eager' | 'lazy';
+}
+
+const { work, index, loading = 'lazy' } = Astro.props;
+const fallbackAlt = work.category === '书籍' ? `${work.title} 书籍封面` : `${work.title} 宣传图`;
+---
+<article class={`favorite-card tone-${work.tone} favorite-card-tilt-${index % 3}`} data-favorite-category={work.category}>
+  <div class="favorite-card-art">
+    {work.image ? <img src={url(work.image)} alt={work.imageAlt ?? fallbackAlt} loading={loading} decoding={loading === 'eager' ? 'sync' : 'async'} /> : <span aria-hidden="true">{work.mark}</span>}
+    <i aria-hidden="true"></i>
+  </div>
+  <div class="favorite-card-copy">
+    <span>{work.meta === work.category ? work.category : `${work.category} / ${work.meta}`}</span>
+    <h3>{work.title}</h3>
+    <p class="supporting-copy">{work.line}</p>
+    {work.sourceUrl && <small>图源：<a href={work.sourceUrl} target="_blank" rel="noopener noreferrer">{work.sourceLabel}</a></small>}
+  </div>
+</article>

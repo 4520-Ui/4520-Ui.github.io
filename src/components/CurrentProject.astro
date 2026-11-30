@@ -1,0 +1,27 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import EditorialHeading from './EditorialHeading.astro';
+import { url } from '../lib/site';
+interface Props { project?:CollectionEntry<'projects'> }
+const { project }=Astro.props;
+const stages=[['IF','取指'],['ID','译码'],['EX','执行'],['MEM','访存'],['WB','写回']];
+---
+<section class="current-work editorial-shell" aria-labelledby="current-title">
+  <EditorialHeading number="03" title="正在做的事" caption="CURRENTLY WORKING ON" id="current-title"/>
+  {project?<a class="current-project" href={url(`/projects/${project.data.slug}/`)} data-reveal>
+    <div class="project-copy"><span class="project-status">{project.data.status}</span><h3>{project.data.title}</h3><p class="supporting-copy">{project.data.summary}</p><span class="text-link">翻开项目记录 <span aria-hidden="true">→</span></span></div>
+    <figure class="pipeline" aria-label="五级流水线：取指、译码、执行、访存、写回">{stages.map((stage,index)=><div><span class="pipeline-box">{stage[0]}</span><span class="stage-label">{stage[1]}</span>{index<4&&<i aria-hidden="true">→</i>}</div>)}</figure>
+  </a>:<p class="project-empty">下一次动手，正在酝酿中。</p>}
+</section>
+<style>
+.current-work{padding-bottom:54px}
+.current-project{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:52px;padding:27px 28px 30px;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);border-radius:var(--radius);position:relative}
+.current-project::before{content:'';position:absolute;top:-11px;left:22px;width:76px;height:21px;background:color-mix(in srgb,var(--accent) 50%,transparent);transform:rotate(-7deg)}
+.project-status{display:inline-block;font-size:10px;background:#f9d2bf;color:#913c26;padding:3px 8px;transform:rotate(1deg);margin-bottom:11px}
+h3{font-size:24px;letter-spacing:-.04em}.project-copy>p{font-size:13px;color:var(--ink-dark);line-height:1.9;margin:13px 0 17px;max-width:470px}.text-link{font-size:12px}.current-project:hover .text-link{gap:22px}
+.pipeline{display:flex;justify-content:space-between;gap:17px;align-items:flex-start}.pipeline>div{position:relative;flex:1;text-align:center;min-width:0}
+.pipeline-box{display:block;border:1.5px solid var(--ink);padding:12px 0;background:var(--paper-white);font:750 19px var(--font-display);transform:rotate(-2deg);box-shadow:3px 3px 0 rgb(239 119 82 / .32)}
+.pipeline>div:nth-child(2n) .pipeline-box{transform:rotate(3deg)}
+.pipeline .stage-label{display:block;font-size:10px;margin-top:11px}.pipeline i{position:absolute;right:-15px;top:10px;font-size:19px;font-style:normal;color:var(--accent)}
+@media(max-width:767px){.current-work{padding-bottom:38px}.current-project{grid-template-columns:1fr;gap:30px;padding:23px 20px}.pipeline{gap:14px}.pipeline-box{font-size:15px;padding:10px 0}.pipeline i{right:-13px;font-size:16px}.pipeline .stage-label{font-size:10px}h3{font-size:22px}}
+</style>

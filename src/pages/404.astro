@@ -2,4 +2,6 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { url } from '../lib/site';
 ---
-<BaseLayout title="这一页走丢了" canonicalPath={url('/404.html')} noindex><section class="shell studio-interior error-page"><p class="eyebrow">A SMALL DETOUR / 偶尔也会迷路</p><span class="error-number">404<span>.</span></span><h1>这条小路，还没画在地图上。</h1><p>也许链接发生了变化。工作室的灯还亮着，<br/>先回去坐坐，再继续探索吧。</p><a class="button primary" href={url('/')}>回到工作室 <span aria-hidden="true">↗</span></a></section></BaseLayout>
+<BaseLayout title="页面不存在" noindex canonicalPath={url('/404.html')}>
+  <section class="not-found shell"><p class="error-code" aria-hidden="true">404</p><h1>这一页还不存在。</h1><p>地址可能变了，也可能还没有写到这里。</p><a class="button" href={url('/')}>返回首页 <span aria-hidden="true">→</span></a><a class="back-link" href={url('/portfolio/')}>看看作品集</a></section>
+</BaseLayout>

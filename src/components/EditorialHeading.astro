@@ -1,0 +1,13 @@
+---
+interface Props { number:string; title:string; caption?:string; id?:string }
+const {number,title,caption,id} = Astro.props;
+---
+<header class="editorial-heading"><span class="section-number" aria-hidden="true">{number}</span><h2 id={id}>{title}</h2>{caption&&<span class="section-caption">{caption}</span>}</header>
+<style>
+.editorial-heading{display:flex;align-items:baseline;gap:18px;border-top:1.5px solid var(--ink);border-bottom:1px solid var(--line);padding:10px 0 13px;margin-bottom:34px}
+.section-number{font:700 60px/1 var(--font-display);letter-spacing:-.07em;color:var(--accent)}
+.section-number::after{content:'/';font-size:28px;font-weight:400;margin-left:13px}
+h2{font-size:30px;letter-spacing:-.035em}
+.section-caption{margin-left:auto;font-size:9px;font-weight:550;letter-spacing:.19em;line-height:1.8}
+@media(max-width:767px){.editorial-heading{gap:12px;margin-bottom:25px;padding-top:13px}.section-number{font-size:42px}.section-number::after{font-size:23px;margin-left:10px}h2{font-size:25px}.section-caption{display:none}}
+</style>

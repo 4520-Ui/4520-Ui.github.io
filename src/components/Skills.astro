@@ -1,0 +1,43 @@
+---
+import { Image } from 'astro:assets';
+import { brand } from '../data/brand';
+import { skillGroups } from '../data/home';
+import EditorialHeading from './EditorialHeading.astro';
+const practical = skillGroups[0].groups.flatMap(group=>group.items);
+const practiced = practical.filter(skill=>skill.practiced);
+const learning = practical.filter(skill=>!skill.practiced);
+---
+<section class="skills editorial-shell" aria-labelledby="skills-title">
+  <EditorialHeading number="02" title="技能与探索" caption="KEEP EXPLORING." id="skills-title"/>
+  <div class="skills-grid">
+    <div class="skill-column" data-reveal>
+      <h3><span>已有实践</span><i aria-hidden="true">⤵</i></h3>
+      <ul aria-label="已有实践">{practiced.map(skill=><li class="skill-sticker">{skill.name}</li>)}</ul>
+      <p class="supporting-copy">在课程学习与项目实践中积累，把学过的知识变成可以动手验证的东西。</p>
+    </div>
+    <div class="skill-column learning reveal-delay-medium" data-reveal>
+      <h3><span>正在学习</span><i aria-hidden="true">⤵</i></h3>
+      <ul aria-label="正在学习">{learning.map(skill=><li class="skill-sticker">{skill.name}</li>)}</ul>
+      <p class="supporting-copy">从计算机系统到开源实践，继续沿着问题往前走。这里的标签，也会慢慢更新。</p>
+    </div>
+  </div>
+  <div class="skills-margin" aria-hidden="true"><p>慢慢来，<br/>也在前进。</p><Image src={brand.avatar} width={100} height={100} format="webp" alt="" loading="lazy"/></div>
+</section>
+<style>
+.skills{position:relative;padding-bottom:47px}
+.skills-grid{display:grid;grid-template-columns:1fr 1.15fr;gap:44px}
+.skill-column+.skill-column{border-left:1px dashed var(--line);padding-left:44px}
+.skill-column h3{font-size:25px;display:flex;align-items:center;gap:26px;margin-bottom:27px}
+.skill-column h3>span{display:inline-block;background-color:var(--accent);background-image:var(--ink-grain);padding:0 10px 4px;transform:rotate(-2deg);clip-path:polygon(0 5%,99% 0,100% 93%,1% 100%)}
+.skill-column h3 i{font:400 39px Georgia;color:var(--accent);transform:rotate(-15deg)}
+.skill-column ul{padding:0;list-style:none;display:flex;align-items:center;flex-wrap:wrap;gap:19px 17px;margin-bottom:25px}
+.skill-sticker{font-family:var(--font-display);font-weight:700;font-size:clamp(16px,1.9vw,27px);line-height:1.15;padding:10px 15px;background:var(--paper-white);box-shadow:1px 3px 3px rgb(35 41 49 / .14);transform:rotate(-4deg);position:relative;transition:transform .5s var(--ease-out)}
+.skill-sticker:nth-child(3n+2){transform:rotate(3deg);background-color:color-mix(in srgb,var(--accent) 70%,var(--paper));background-image:var(--ink-grain);font-size:clamp(16px,1.7vw,24px)}
+.skill-sticker:nth-child(4n+3){transform:rotate(-3deg);background:var(--ink);color:var(--paper-white)}
+.skill-sticker:hover{transform:translateY(-5px) rotate(0)}
+.skill-column p{font-size:13px;color:var(--ink-dark);line-height:1.9;max-width:470px}
+.learning .skill-sticker{font-size:18px;padding:9px 13px}.learning ul{gap:15px 14px}
+.skills-margin{display:flex;gap:12px;align-items:center;justify-content:flex-end;margin-top:15px;border-bottom:1px solid var(--line)}
+.skills-margin img{width:74px;height:74px;object-fit:contain}.skills-margin p{font:400 12px var(--font-display);transform:rotate(-9deg)}
+@media(max-width:767px){.skills{padding-bottom:32px}.skills-grid{grid-template-columns:1fr;gap:28px}.skill-column+.skill-column{border-left:0;border-top:1px dashed var(--line);padding:27px 0 0}.skill-column h3{font-size:24px;margin-bottom:24px}.skill-sticker{font-size:24px}.skill-sticker:nth-child(3n+2){font-size:23px}.skill-column ul{gap:15px}.learning .skill-sticker{font-size:17px}.skills-margin{margin-top:18px}}
+</style>

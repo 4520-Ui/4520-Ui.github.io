@@ -7,12 +7,14 @@ import { unified } from '@astrojs/markdown-remark';
 import { remarkCallouts, remarkMermaid, rehypeSite } from './src/plugins/markdown.ts';
 
 const base = process.env.BASE_PATH || '/';
+const legacyAliases = new Set(['/about/', '/projects/'].map(path => `${base.replace(/\/$/, '')}${path}`));
 export default defineConfig({
   site: process.env.SITE_URL || 'http://localhost:4321',
   base,
   output: 'static',
   trailingSlash: 'always',
-  integrations: [sitemap()],
+  devToolbar: { enabled: false },
+  integrations: [sitemap({ filter: page => !legacyAliases.has(new URL(page).pathname) })],
   markdown: {
     processor: unified({
       remarkPlugins: [remarkCallouts, remarkMermaid, remarkMath],

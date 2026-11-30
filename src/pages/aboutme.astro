@@ -1,0 +1,105 @@
+---
+import { pageDescriptions } from '../data/site';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { profile } from '../data/profile';
+import { favoriteWorks, interests, journeys } from '../data/interests';
+import { url } from '../lib/site';
+import FavoriteCard from '../components/FavoriteCard.astro';
+import InterestIntro from '../components/InterestIntro.astro';
+import InterestIllustration from '../components/InterestIllustration.astro';
+interface Props { legacyAlias?: boolean }
+const { legacyAlias = false } = Astro.props;
+const categories = [...new Set(interests.map(interest => interest.category))];
+const visualWorks = favoriteWorks.filter(work => work.category !== '书籍');
+const readingWorks = favoriteWorks.filter(work => work.category === '书籍');
+const imageSources = [...new Map(favoriteWorks.filter(work => work.sourceUrl).map(work => [work.sourceUrl, { label: work.sourceLabel, url: work.sourceUrl }])).values()];
+---
+<BaseLayout title="关于我" description={pageDescriptions.about} noindex={legacyAlias} canonicalPath={url('/aboutme/')}>
+  <div class="about-page">
+    <header class="about-heading"><p class="folio-kicker"><span>04</span> OFF THE PAGE / 课堂之外的我</p><h1>你好，我是 {profile.displayName}<span class="title-dot" aria-hidden="true">。</span></h1><p>写代码、做硬件之外，我也喜欢健身、读书、看动漫。</p></header>
+    <section class="about-visual-intro shell" aria-labelledby="about-wall-title" data-reveal>
+      <div class="about-visual-copy"><p class="eyebrow">A NOTE TO MYSELF / 写给自己</p><h2 id="about-wall-title" class="about-mantra"><span>总有人要成功，</span><span>为什么不是你？</span></h2><div class="about-wall-tags"><span>动画与游戏</span><span>阅读与成长</span><span>健身与探索</span></div></div>
+      <figure class="about-visual-figure"><img src={url('/images/about/about-collage.jpg')} alt="蓝橙纸贴拼贴：月台、游戏世界和带有芯片草图的笔记本" loading="eager" /><figcaption>学习、兴趣，还有想去看看的世界。</figcaption></figure>
+    </section>
+    <InterestIntro />
+
+    <section class="journey-section" aria-labelledby="journey-title" data-reveal>
+      <h2 id="journey-title" class="journey-sign"><span aria-hidden="true" class="sign-bolt bolt-tl"></span><span aria-hidden="true" class="sign-bolt bolt-tr"></span>我的<button class="journey-switch" aria-label="切换到阅读旅程" data-journey-switch>动画</button>旅程<span aria-hidden="true" class="sign-bolt bolt-bl"></span><span aria-hidden="true" class="sign-bolt bolt-br"></span></h2>
+      <p class="journey-switch-hint">点击标题中的词，切换另一段旅程</p>
+      <div class="journey-panels">
+        {Object.entries(journeys).map(([id, journey]) => <div id={`journey-${id}`} class="journey-panel" hidden={id !== 'stories'}>
+          <h3>{journey.title}</h3><div><p>{journey.description}</p><p>{journey.note}</p><a class="button" href={url('/notes/')}>看看我的记录 <span aria-hidden="true">↗</span></a></div>
+        </div>)}
+      </div>
+      <p class="sr-only" data-journey-status role="status"></p>
+    </section>
+
+    <section class="favorite-section favorite-section-works shell" aria-labelledby="works-wall-title" data-reveal>
+      <div class="library-heading"><div><p class="eyebrow">WATCHED / PLAYED</p><h2 id="works-wall-title">动画与游戏</h2></div><span class="heading-rule"></span><label class="size-control"><span>卡片大小</span><input id="works-size" type="range" min="190" max="380" value="250" aria-label="动画与游戏卡片大小" /></label></div>
+      <p class="favorite-section-intro">一些喜欢的番剧、角色和游戏。看到熟悉的作品，也欢迎来找我聊聊。</p>
+      <div class="library-filters favorite-filters" role="group" aria-label="筛选作品"><button data-favorite-filter="" aria-pressed="true">全部</button><button data-favorite-filter="动画" aria-pressed="false">动画</button><button data-favorite-filter="游戏" aria-pressed="false">游戏</button><button data-favorite-filter="书籍" aria-pressed="false">书籍</button></div>
+      <div class="favorite-grid" data-favorite-grid="works">{visualWorks.map((work, index) => <FavoriteCard work={work} index={index} loading={index < 4 ? 'eager' : 'lazy'} />)}</div>
+    </section>
+
+    <section class="favorite-section favorite-section-books shell" aria-labelledby="books-wall-title" data-reveal>
+      <div class="library-heading"><div><p class="eyebrow">READING / THINKING</p><h2 id="books-wall-title">我喜欢读的书</h2></div><span class="heading-rule"></span><label class="size-control"><span>卡片大小</span><input id="books-size" type="range" min="190" max="380" value="250" aria-label="书籍卡片大小" /></label></div>
+      <p class="favorite-section-intro">书单偏成长、心理学和沟通。遇到用得上的方法，我会记进 Obsidian，试过之后再回来补充。</p>
+      <div class="favorite-grid" data-favorite-grid="books">{readingWorks.map((work, index) => <FavoriteCard work={work} index={index} loading={index < 2 ? 'eager' : 'lazy'} />)}</div>
+    </section>
+
+    <details class="interest-sources shell"><summary>图片来源 <span>作品与书籍封面 ↘</span></summary><p>封面和宣传图来自 Steam、AniList、Alpha Coders、Open Library 与书店公开页面；版权归原作者及权利方。每张图片的来源也标在对应卡片下方。</p><ul>{imageSources.map(source => <li><a href={source.url} target="_blank" rel="noreferrer">{source.label}</a></li>)}</ul></details>
+
+    <section class="interest-library" aria-labelledby="interest-library-title" data-reveal>
+      <div class="library-heading"><h2 id="interest-library-title">兴趣档案</h2><span class="heading-rule"></span><label class="size-control"><span>卡片大小</span><input id="interest-size" type="range" min="160" max="320" value="240" aria-label="兴趣卡片大小" /></label></div>
+      <div class="library-filters" role="group" aria-label="筛选兴趣"><button data-interest-filter="" aria-pressed="true">全部</button>{categories.map(category => <button data-interest-filter={category} aria-pressed="false">{category}</button>)}</div>
+      <p class="library-result" data-interest-result role="status">显示 {interests.length} / {interests.length} 项</p>
+      <div class="interest-library-grid">{interests.map(interest => <article class={`interest-library-card interest-${interest.color}`} data-interest-category={interest.category}><span class="interest-card-symbol" aria-hidden="true"><InterestIllustration kind={interest.id} compact /></span><h3>{interest.short}</h3><p class="supporting-copy">{interest.description}</p><span class="interest-card-category">{interest.category}</span></article>)}</div>
+    </section>
+
+    <section class="about-background shell" aria-labelledby="background-title" data-reveal>
+      <h2 id="background-title">再说说我在学什么</h2><p>{profile.bio}</p>
+      <div class="background-columns">{profile.education.map(education => <article><span class="eyebrow">{education.period}</span><h3>{education.organization}</h3><p>{education.title}</p><p>{education.description}</p></article>)}</div>
+      <div class="about-links"><a class="button" href={url('/portfolio/')}>我的作品 <span aria-hidden="true">→</span></a><a class="button" href={url('/contact/')}>联系我 <span aria-hidden="true">↗</span></a></div>
+      <details class="quiet-awards"><summary>角落档案 <span>一些被保留下来的记录 ↘</span></summary><ul>{profile.awards.map(award => <li><time>{award.year}</time><span>{award.title}</span><small>{award.level}</small></li>)}</ul></details>
+    </section>
+  </div>
+</BaseLayout>
+<script>
+  const switcher = document.querySelector<HTMLButtonElement>('[data-journey-switch]');
+  let currentJourney = 'stories';
+  switcher?.addEventListener('click', () => {
+    currentJourney = currentJourney === 'stories' ? 'reading' : 'stories';
+    const reading = currentJourney === 'reading';
+    switcher.textContent = reading ? '阅读' : '动画';
+    switcher.setAttribute('aria-label', `切换到${reading ? '动画' : '阅读'}旅程`);
+    document.querySelectorAll<HTMLElement>('.journey-panel').forEach(panel => { panel.hidden = panel.id !== `journey-${currentJourney}`; });
+    const status = document.querySelector('[data-journey-status]');
+    if (status) status.textContent = `正在显示${reading ? '阅读' : '动画'}旅程`;
+  });
+  const selected = new Set<string>();
+  const filters = document.querySelectorAll<HTMLButtonElement>('[data-interest-filter]');
+  const cards = document.querySelectorAll<HTMLElement>('[data-interest-category]');
+  filters.forEach(button => button.addEventListener('click', () => {
+    const category = button.dataset.interestFilter || '';
+    if (!category) selected.clear();
+    else if (selected.has(category)) selected.delete(category);
+    else selected.add(category);
+    filters.forEach(filter => filter.setAttribute('aria-pressed', String(filter.dataset.interestFilter ? selected.has(filter.dataset.interestFilter) : selected.size === 0)));
+    let visible = 0;
+    cards.forEach(card => { card.hidden = selected.size > 0 && !selected.has(card.dataset.interestCategory || ''); if (!card.hidden) visible++; });
+    const result = document.querySelector('[data-interest-result]');
+    if (result) result.textContent = `显示 ${visible} / ${cards.length} 项`;
+  }));
+  const favoriteFilters = document.querySelectorAll<HTMLButtonElement>('[data-favorite-filter]');
+  const favoriteCards = document.querySelectorAll<HTMLElement>('.favorite-card');
+  favoriteFilters.forEach(button => button.addEventListener('click', () => {
+    const category = button.dataset.favoriteFilter || '';
+    favoriteFilters.forEach(filter => filter.setAttribute('aria-pressed', String(filter.dataset.favoriteFilter === category)));
+    favoriteCards.forEach(card => { card.hidden = Boolean(category) && card.dataset.favoriteCategory !== category; });
+  }));
+  for (const [inputId, selector, property] of [['works-size', '[data-favorite-grid="works"]', '--favorite-size'], ['books-size', '[data-favorite-grid="books"]', '--favorite-size'], ['interest-size', '.interest-library-grid', '--interest-size']]) {
+    const input = document.getElementById(inputId!) as HTMLInputElement | null;
+    const target = document.querySelector<HTMLElement>(selector!);
+    input?.addEventListener('input', () => target?.style.setProperty(property!, `${input.value}px`));
+  }
+</script>

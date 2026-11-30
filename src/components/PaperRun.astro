@@ -1,0 +1,80 @@
+---
+import { getImage } from 'astro:assets';
+import runner from '../assets/profile/leo-runner.png';
+const sprite = await getImage({ src: runner, width: 1200, format: 'webp', quality: 90 });
+---
+<section class="paper-run-section shell" id="play" aria-labelledby="paper-run-title">
+  <header class="runner-heading">
+    <div><span class="runner-number">04 /</span><h2 id="paper-run-title">纸上跑酷</h2><span class="runner-english">A LITTLE PAPER ADVENTURE</span></div>
+    <p>读到这里，跑一小段吧。</p>
+  </header>
+  <leo-paper-run class="paper-run" data-state="idle" data-jump-state="grounded" data-sprite={sprite.src} aria-label="纸上跑酷小游戏">
+    <div class="runner-masthead"><span>EVAN / PAPER RUN</span><div><span>章节 <strong data-chapter>1</strong></span><span>本局 <strong data-score>0</strong></span><span>最佳 <strong data-best>0</strong></span></div></div>
+    <div class="runner-screen">
+      <canvas width="960" height="320" tabindex="0" role="img" aria-label="纸上跑酷游戏画面" aria-describedby="paper-run-help" data-player-state="grounded"></canvas>
+      <div class="runner-overlay" data-overlay>
+        <span class="runner-stamp" data-overlay-kicker>摸鱼时间到</span>
+        <h3 data-overlay-title>收集一点灵感。</h3>
+        <p data-overlay-description>越过书本、便签和折角，把好奇心带远一点。</p>
+        <button class="runner-primary" type="button" data-start><span data-start-label>开始跑酷</span><span aria-hidden="true">↗</span></button>
+        <button class="runner-primary" type="button" data-restart hidden>再跑一次 <span aria-hidden="true">↗</span></button>
+      </div>
+      <span class="runner-fold" aria-hidden="true"></span>
+    </div>
+    <div class="runner-controls">
+      <p id="paper-run-help"><kbd>空格</kbd> 或点按画面跳跃 · 越过障碍，收集 <span aria-label="灵感">✦</span></p>
+      <div class="runner-actions"><button type="button" data-jump disabled>跳一下 ↑</button><button type="button" data-pause disabled>暂停</button></div>
+    </div>
+    <p class="sr-only" role="status" aria-live="polite" data-status></p>
+    <noscript><p class="runner-noscript">启用 JavaScript 即可开始纸上跑酷。网站里的介绍和文章仍可正常阅读。</p></noscript>
+  </leo-paper-run>
+  <p class="runner-footnote"><span>跑慢一点也没关系，好奇心会带路。</span><span>JUST FOR FUN · 只和自己比</span></p>
+</section>
+
+<script>
+  import { definePaperRun } from '../scripts/games/paper-run';
+  definePaperRun();
+</script>
+
+<style>
+  .paper-run-section{padding-block:12px 32px;color:var(--ink,#154ea3)}
+  .runner-heading{display:flex;justify-content:space-between;align-items:end;gap:20px;border-top:1.5px solid currentColor;padding-top:18px;margin-bottom:28px}
+  .runner-heading>div{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+  .runner-number{font-family:var(--font-display,Georgia,serif);font-size:clamp(34px,4vw,58px);font-style:normal;color:var(--accent,#ed7651);line-height:1}
+  h2{font-family:var(--font-display,Georgia,serif);font-size:clamp(30px,3.6vw,48px);letter-spacing:-.04em;line-height:1.15;margin:0}
+  .runner-english{font-size:10px;letter-spacing:.18em;font-weight:600}
+  .runner-heading>p{font-size:13px;white-space:nowrap;margin:0 0 4px}
+  .paper-run{display:block;background:var(--paper,#f7f2e8);border:1px solid var(--line,currentColor);box-shadow:4px 5px 0 rgb(21 78 163 / .08);position:relative}
+  .runner-masthead{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:14px 20px;border-bottom:1px solid rgb(21 78 163 / .2);font-size:11px;letter-spacing:.1em;font-weight:600}
+  .runner-masthead>div{display:flex;gap:24px;letter-spacing:0;font-weight:400}
+  .runner-masthead strong{font-size:17px;margin-left:5px;font-variant-numeric:tabular-nums}
+  .runner-screen{position:relative;overflow:hidden;background:var(--paper-white,#fffcf5)}
+  canvas{display:block;width:100%;height:320px;outline-offset:-6px;touch-action:pan-y}
+  .paper-run[data-state="playing"] canvas{touch-action:none}
+  .runner-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgb(247 242 232 / .72);text-align:center;padding:24px}
+  .runner-overlay[hidden],button[hidden]{display:none}
+  .runner-stamp{display:inline-block;background:var(--accent,#ed7651);color:var(--ink,#154ea3);padding:4px 12px;transform:rotate(-3deg);font-size:12px;font-weight:700}
+  h3{font-family:var(--font-display,Georgia,serif);font-size:clamp(25px,3.2vw,40px);margin:2px 0 0;line-height:1.2;letter-spacing:-.03em}
+  .runner-overlay p{font-size:14px;line-height:1.7;margin:0 0 5px;color:var(--ink,#154ea3)}
+  button{font:inherit;cursor:pointer;transition:transform .5s var(--ease-out),background-color .3s var(--ease-out);touch-action:manipulation}
+  .runner-primary{display:flex;align-items:center;justify-content:center;gap:32px;min-height:46px;padding:10px 24px;border:1px solid var(--ink,#154ea3);background:var(--ink,#154ea3);color:var(--paper,#f7f2e8);font-size:15px;font-weight:600;box-shadow:3px 3px 0 var(--accent,#ed7651)}
+  .runner-primary:hover{transform:translate(-1px,-2px)}
+  .runner-primary:active{transform:translate(2px,2px)}
+  .runner-fold{position:absolute;right:0;bottom:0;width:26px;height:26px;pointer-events:none;background:var(--paper-white,#fffcf5);clip-path:polygon(100% 0,100% 100%,0 100%);border-left:1px solid rgb(21 78 163 / .25);border-top:1px solid rgb(21 78 163 / .25)}
+  .runner-controls{display:flex;align-items:center;justify-content:space-between;gap:20px;border-top:1px solid rgb(21 78 163 / .2);padding:16px 20px}
+  .runner-controls p{font-size:12px;line-height:1.8;margin:0}
+  kbd{font:inherit;border:1px solid currentColor;padding:2px 5px;margin-right:3px}
+  .runner-controls p>span{color:var(--accent,#ed7651);font-size:18px}
+  .runner-actions{display:flex;gap:8px;flex-shrink:0}
+  .runner-actions button{min-height:42px;border:1px solid rgb(21 78 163 / .5);background:transparent;color:inherit;padding:8px 15px;font-size:12px}
+  .runner-actions button:first-child{background:var(--accent,#ed7651);border-color:var(--accent,#ed7651);font-weight:600}
+  .runner-actions button:disabled{opacity:.35;cursor:default}
+  .runner-actions button:not(:disabled):hover{transform:translateY(-2px)}
+  .runner-actions button:not(:disabled):active{transform:translateY(1px)}
+  .runner-noscript{padding:16px 20px;font-size:13px}
+  .runner-footnote{display:flex;justify-content:space-between;gap:16px;font-size:11px;line-height:1.7;margin:18px 0 0;opacity:.65}
+  .runner-footnote>span:last-child{font-size:9px;letter-spacing:.12em}
+  :is(button,canvas):focus-visible{outline:3px dashed var(--accent,#ed7651);outline-offset:4px}
+  @media(max-width:639px){.paper-run-section{padding-block:12px 22px}.runner-heading{display:block;margin-bottom:20px}.runner-heading>div{gap:10px}.runner-english{width:100%;font-size:9px;margin:2px 0 6px}.runner-heading>p{font-size:12px}.runner-masthead{padding:12px;font-size:9px}.runner-masthead>div{gap:12px}.runner-masthead strong{font-size:15px}.runner-controls{align-items:start;flex-direction:column;gap:12px;padding:14px 12px}.runner-actions{width:100%}.runner-actions button:first-child{flex:1}.runner-footnote{display:block}.runner-footnote>span{display:block}.runner-overlay{padding:20px 12px}.runner-overlay p{font-size:12px}canvas{height:280px}}
+  @media(prefers-reduced-motion:reduce){button{transition:none}}
+</style>

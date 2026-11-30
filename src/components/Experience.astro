@@ -1,0 +1,49 @@
+---
+import EditorialHeading from './EditorialHeading.astro';
+import { Image } from 'astro:assets';
+import learning from '../assets/experience/learning.webp';
+import hardware from '../assets/experience/hardware.webp';
+import fitness from '../assets/interests/fitness.webp';
+import { experiences } from '../data/home';
+const featured = [experiences[0],experiences[1],experiences[3]];
+const extra = experiences[2];
+const illustrations = { education: learning, riscv: hardware, life: fitness };
+---
+<section class="experience editorial-shell" aria-labelledby="experience-title">
+  <EditorialHeading number="01" title="我的经历" caption="CURIOSITY DRIVES ME FORWARD." id="experience-title"/>
+  <div class="experience-grid">
+    {featured.map((entry,index)=><article class={`experience-entry reveal-delay-${index}`} data-reveal>
+      <div class="experience-icon"><span>0{index+1}</span><Image class="experience-illustration" src={illustrations[entry.id]} alt="" width={96} height={96} widths={[80, 96, 160, 192]} sizes="(min-width: 1024px) 96px, 80px" format="webp" loading="lazy" decoding="async" /></div>
+      <h3>{entry.short}</h3><p class="experience-subtitle">{entry.organization}</p>
+      <p class="experience-summary supporting-copy">{entry.points[0]}</p>
+      <details class="experience-more"><summary>翻开这一页 <span aria-hidden="true">↗</span></summary><div><p class="experience-role">{entry.unit} · {entry.role}</p><ul>{entry.points.slice(1).map(point=><li>{point}</li>)}</ul><div class="experience-tags">{entry.tags.map(tag=><span>{tag}</span>)}</div></div></details>
+    </article>)}
+  </div>
+  <details class="experience-extra"><summary><span>还有一条架构线索</span><span class="extra-caption">CATS-R4 · 数据流 · 接口约束 <span aria-hidden="true">＋</span></span></summary><ul>{extra.points.map(point=><li>{point}</li>)}</ul></details>
+</section>
+<style>
+.experience{padding-bottom:39px}
+.experience-grid{display:grid;grid-template-columns:1.1fr .9fr 1.2fr;gap:36px;padding-block:3px 28px}
+.experience-entry{position:relative;padding:0 16px 0 28px;border-left:1px dashed var(--accent)}
+.experience-entry::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--accent);position:absolute;top:12px;left:-4px}
+.experience-icon{display:flex;align-items:center;gap:16px;margin-bottom:16px}
+.experience-icon>span{font:700 16px var(--font-display);color:var(--accent)}
+.experience-illustration{width:80px;height:80px;flex:none;object-fit:contain}
+@media(min-width:1024px){.experience-illustration{width:96px;height:96px}}
+h3{font-size:24px;letter-spacing:-.04em}
+.experience-subtitle{font-size:12px;font-weight:600;margin:6px 0 17px}
+.experience-summary{color:var(--ink-dark);font-size:14px;line-height:1.95;min-height:54px}
+.experience-more{margin-top:18px;font-size:12px}
+.experience-more summary{cursor:pointer;list-style:none;display:flex;gap:20px;align-items:center;max-width:130px;border-bottom:1px solid var(--line);padding-bottom:3px}
+.experience-more summary::-webkit-details-marker{display:none}
+.experience-more summary span{transition:transform .5s var(--ease-out)}.experience-more[open] summary span{transform:rotate(90deg)}
+.experience-more>div{padding-top:16px;color:var(--ink-dark);font-size:13px;line-height:1.9}
+.experience-role{font-size:11px;color:var(--ink-soft);margin-bottom:10px}.experience-more ul{padding-left:17px;display:grid;gap:8px}
+.experience-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:13px}.experience-tags span{font-size:10px;padding:2px 7px;border:1px solid var(--line);color:var(--ink)}
+.experience-extra{border-top:1px solid var(--line);padding-block:14px;font-size:12px}
+.experience-extra summary{display:flex;align-items:center;justify-content:space-between;gap:20px;list-style:none;cursor:pointer}
+.experience-extra summary::-webkit-details-marker{display:none}
+.extra-caption{font-size:10px;color:var(--ink-soft);letter-spacing:.08em}.extra-caption>span{font-size:18px;color:var(--accent);margin-left:15px}
+.experience-extra ul{color:var(--ink-dark);padding:20px 0 0 20px;line-height:2;font-size:13px}
+@media(max-width:767px){.experience{padding-bottom:25px}.experience-grid{grid-template-columns:1fr;gap:28px}.experience-entry{padding-left:24px;padding-bottom:6px}.experience-icon{margin-bottom:10px}.experience-summary{min-height:0}.experience-more{margin-top:12px}.experience-entry h3{font-size:24px}.extra-caption{font-size:0}.extra-caption>span{font-size:20px}.experience-extra{padding-top:17px}}
+</style>
