@@ -24,7 +24,8 @@ async function main() {
   }
   if (!source) throw new PublishError('source 不能为空，请填写公开文件夹的绝对路径。');
   const result = await publishVault({ sourceDir: source, projectDir, write });
-  console.log(`${write ? '已同步公开快照' : '变更预览（未写入）'}：${result.notes} 篇笔记，${result.assets} 个附件。`);
+  console.log(`${write ? '已同步公开快照' : '变更预览（未写入）'}：${result.notes} 篇同步稿，${result.manualNotes} 篇网站手动稿，${result.assets} 个附件。`);
+  for (const slug of result.skippedManualSlugs) console.log(`采用网站手动稿  ${slug}`);
   const labels = { add: '新增', change: '更新', remove: '下架' };
   for (const change of result.changes) console.log(`${labels[change.action]}  ${change.path}`);
   if (!result.changes.length) console.log('内容没有变化。');

@@ -12,7 +12,7 @@ interface Props {
   project?: boolean;
 }
 const { title, description, eyebrow, backHref, backLabel, headings = [], project = false } = Astro.props;
-const toc = headings.filter(heading => heading.depth === 2 || heading.depth === 3);
+const toc = headings.filter(heading => (heading.depth === 2 || heading.depth === 3) && heading.slug && heading.slug !== 'footnote-label');
 ---
 <BaseLayout title={title} description={description} type="article" theme="paper">
   <article class:list={['article-page shell', { 'project-detail': project }]}>
@@ -27,8 +27,8 @@ const toc = headings.filter(heading => heading.depth === 2 || heading.depth === 
       <slot name="cover" />
     </div>
     <div class="article-grid">
+      {toc.length > 0 && <aside class="article-toc"><details class="toc-inner"><summary>本页目录</summary><nav aria-label="文章目录">{toc.map(heading => <a class:list={{ 'toc-nested': heading.depth === 3 }} href={`#${encodeURIComponent(heading.slug)}`}>{heading.text}</a>)}</nav></details></aside>}
       <div class="article-main"><div class="prose"><slot /></div><slot name="after" /></div>
-      {toc.length > 0 && <aside class="article-toc"><details class="toc-inner" open><summary>本页目录</summary><nav aria-label="文章目录">{toc.map(heading => <a class:list={{ 'toc-nested': heading.depth === 3 }} href={`#${heading.slug}`}>{heading.text}</a>)}</nav></details></aside>}
     </div>
   </article>
 </BaseLayout>
@@ -39,6 +39,9 @@ const toc = headings.filter(heading => heading.depth === 2 || heading.depth === 
   }
 </style>
 <script>
+  const directory = document.querySelector<HTMLDetailsElement>('.toc-inner');
+  if (directory && matchMedia('(min-width: 1024px)').matches) directory.open = true;
+
   const diagrams = document.querySelectorAll<HTMLElement>('[data-mermaid]');
   if (diagrams.length) {
     const render = async () => {

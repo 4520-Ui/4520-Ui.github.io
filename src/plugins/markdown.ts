@@ -3,6 +3,11 @@ import type { Element, Root as HtmlRoot, RootContent } from 'hast';
 import type { Plugin } from 'unified';
 import { visit } from 'unist-util-visit';
 import GithubSlugger from 'github-slugger';
+import type { UnifiedProcessorOptions } from '@astrojs/markdown-remark';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+import rehypeRaw from 'rehype-raw';
+import { canonicalPagePath, withSiteBase } from '../lib/site-paths';
 
 const calloutLabels: Record<string, string> = {
   note: '笔记', abstract: '摘要', summary: '摘要', tldr: '摘要',
@@ -92,17 +97,20 @@ export const rehypeSite: Plugin<[SiteMarkdownOptions?], HtmlRoot> = (options = {
   const base = (options.base ?? '/').replace(/\/+$/, '');
   if (base && !base.startsWith('/')) throw new Error('Markdown base must start with /.');
 
-  function prefix(value: unknown): unknown {
-    if (typeof value !== 'string' || !base || !value.startsWith('/') || value.startsWith('//')) return value;
-    if (value === base || value.startsWith(`${base}/`) || value.startsWith(`${base}?`) || value.startsWith(`${base}#`)) return value;
-    return `${base}${value}`;
+  function prefix(value: unknown, attribute: string): unknown {
+    if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return value;
+    const pathname = value.split(/[?#]/, 1)[0]!;
+    const canonical = attribute === 'href' && canonicalPagePath(pathname);
+    if (canonical) return withSiteBase(`${canonical}${value.slice(pathname.length)}`, base);
+    if (base && (pathname === base || pathname.startsWith(`${base}/`))) return value;
+    return withSiteBase(value, base);
   }
 
   return (tree) => {
     const slugger = new GithubSlugger();
     visit(tree, 'element', (node: Element) => {
       for (const attribute of ['href', 'src']) {
-        if (attribute in node.properties) node.properties[attribute] = prefix(node.properties[attribute]) as string;
+        if (attribute in node.properties) node.properties[attribute] = prefix(node.properties[attribute], attribute) as string;
       }
       if (/^h[1-6]$/.test(node.tagName)) {
         const generated = slugger.slug(textContent(node));
@@ -111,3 +119,10 @@ export const rehypeSite: Plugin<[SiteMarkdownOptions?], HtmlRoot> = (options = {
     });
   };
 };
+
+export function siteMarkdownOptions(base = '/'): Required<Pick<UnifiedProcessorOptions, 'remarkPlugins' | 'rehypePlugins'>> {
+  return {
+    remarkPlugins: [remarkCallouts, remarkMermaid, remarkMath],
+    rehypePlugins: [rehypeRaw, [rehypeSite, { base }], rehypeKatex],
+  };
+}

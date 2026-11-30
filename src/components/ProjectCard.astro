@@ -1,21 +1,15 @@
 ---
 import type { CollectionEntry } from 'astro:content';
 import { url } from '../lib/site';
-interface Props { project: CollectionEntry<'projects'>; featured?: boolean; library?: boolean }
-const { project, featured = false, library = false } = Astro.props;
+interface Props { project: CollectionEntry<'projects'>; anchor?: string }
+const { project, anchor } = Astro.props;
 ---
-<a class:list={['project-card', { 'project-card-featured': featured, 'project-card-library': library }]} href={url(`/projects/${project.data.slug}/`)}>
-  <div class="project-visual">
-    <img src={url(project.data.cover)} width="800" height="560" loading="lazy" alt={project.data.title} />
-    {!featured && !library && <span class="project-index" aria-hidden="true">{String(project.data.order || 1).padStart(2, '0')} / {project.data.category.toUpperCase()}</span>}
+<a class="project-card" id={anchor} href={url(`/projects/${project.data.slug}/`)}>
+  <div class="project-visual"><img src={url(project.data.cover)} width="800" height="560" loading="lazy" alt="" /></div>
+  <div class="project-copy">
+    <h3 id={anchor && `${anchor}-title`}>{project.data.title}</h3>
+    <p class="project-role">{project.data.role}</p>
+    <p class="project-card-summary supporting-copy">{project.data.summary}</p>
+    <span class="project-more">查看项目 <span aria-hidden="true">↗</span></span>
   </div>
-  {library ? <div class="project-copy project-slide-panel">
-    <div class="project-title-bar"><h3 title={project.data.title}>{project.data.title}</h3></div>
-    <div class="project-detail-area"><p class="supporting-copy">{project.data.summary}</p><div class="project-tags">{project.data.tags.map(tag => <span>{tag}</span>)}</div></div>
-  </div> : <div class="project-copy">
-    <span class="project-status">{project.data.status}</span>
-    <h3>{project.data.title}</h3><p class="supporting-copy">{project.data.summary}</p>
-    <div class="project-tags">{project.data.tags.map(tag => <span>{tag}</span>)}</div>
-    {!featured && <span class="project-more">查看项目 <span aria-hidden="true">↗</span></span>}
-  </div>}
 </a>

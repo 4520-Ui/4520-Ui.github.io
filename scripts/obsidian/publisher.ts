@@ -2,6 +2,9 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { unified } from 'unified';
+import type { Plugin } from 'unified';
+import type { Root as HtmlRoot } from 'hast';
+import { visit } from 'unist-util-visit';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -9,6 +12,9 @@ import remarkFrontmatter from 'remark-frontmatter';
 import remarkStringify from 'remark-stringify';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import GithubSlugger, { slug as headingSlug } from 'github-slugger';
+import { unified as markdownProcessor, parseFrontmatter } from '@astrojs/markdown-remark';
+import { canonicalPagePath, notePath, noteSlugAtPath } from '../../src/lib/site-paths';
+import { siteMarkdownOptions } from '../../src/plugins/markdown';
 
 type Position = { start: { line: number; column: number; offset?: number }; end: { offset?: number } };
 type Node = {
@@ -21,18 +27,19 @@ type Metadata = {
   tags: string[]; kind: 'knowledge' | 'journal'; publish: true;
 };
 type Note = {
-  relative: string; absolute: string; source: string; tree: Node;
-  published: boolean; aliases: string[]; metadata?: Metadata; headings: Set<string>;
+  relative: string; source: string; tree: Node;
+  published: boolean; aliases: string[]; metadata?: Metadata;
 };
+type PendingAnchor = { fragment: string; target: Note; from: Note; location: Node; link: Node };
 export type NoteGraph = Record<string, { outgoing: string[]; incoming: string[] }>;
 export type PublicationChange = { action: 'add' | 'change' | 'remove'; path: string };
-export type PublicationResult = { written: boolean; notes: number; assets: number; changes: PublicationChange[] };
+export type PublicationResult = { written: boolean; notes: number; manualNotes: number; skippedManualSlugs: string[]; assets: number; changes: PublicationChange[] };
 export type PublicationOptions = { sourceDir: string; projectDir: string; write?: boolean };
 
 const notesDirectory = 'src/content/notes';
+const manualNotesDirectory = 'src/content/manual-notes';
 const assetsDirectory = 'public/published-assets';
 const graphFile = 'src/generated/note-graph.json';
-const reservedSlugs = new Set(['knowledge', 'journal', 'index', '404', 'topics', 'tags']);
 const imageExtensions = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif', '.svg']);
 const attachmentExtensions = new Set([...imageExtensions, '.pdf']);
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkFrontmatter, ['yaml']);
@@ -69,20 +76,28 @@ function wikiMatches(node: Node, source: string) {
   }
   return matches;
 }
-function headingText(node: Node, source: string, withinLink = false): string {
-  // Match what the renderer sees: code and escaped wiki examples stay literal,
-  // while actual wiki links contribute their display label to the heading ID.
-  if (node.type === 'text' && !withinLink) {
-    let value = node.value ?? '';
-    for (const match of wikiMatches(node, source).reverse()) {
-      const label = match.embedded ? '' : match.label || match.target.replace(/\.md(?=#|$)/i, '');
-      value = value.slice(0, match.offset) + label + value.slice(match.offset + match.length);
-    }
-    return value;
-  }
-  if (node.type === 'image' || node.type === 'imageReference') return '';
-  return node.value ?? node.children?.map((child) => headingText(child, source, withinLink || node.type === 'link' || node.type === 'linkReference')).join('') ?? '';
+function headingText(node: Node): string {
+  if (node.type === 'image' || node.type === 'imageReference' || node.type === 'html') return '';
+  return node.value ?? node.children?.map(headingText).join('') ?? '';
 }
+
+/** Resolve authored titles to the IDs in the rendered HTML by matching source positions. */
+const collectHeadingAliases: Plugin<[], HtmlRoot> = () => (tree, file) => {
+  const sourceSlugs = new Map<number, string>();
+  const slugger = new GithubSlugger();
+  walk(parser.parse(String(file.value)) as Node, (node) => {
+    const offset = node.position?.start.offset;
+    if (node.type === 'heading' && offset !== undefined) sourceSlugs.set(offset, slugger.slug(headingText(node)));
+  });
+  const headingAliases = new Map<string, string>();
+  visit(tree, 'element', (node) => {
+    if (!/^h[1-6]$/.test(node.tagName) || typeof node.properties.id !== 'string' || !node.properties.id) return;
+    const offset = node.position?.start.offset;
+    const sourceSlug = offset === undefined ? undefined : sourceSlugs.get(offset);
+    if (sourceSlug) headingAliases.set(sourceSlug, node.properties.id);
+  });
+  file.data.astro!.frontmatter!.headingAliases = headingAliases;
+};
 function inside(root: string, target: string): boolean {
   const relative = path.relative(root, target);
   return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative));
@@ -139,7 +154,7 @@ async function listFiles(root: string, relative = ''): Promise<string[]> {
   return files;
 }
 
-function readMetadata(tree: Node, file: string, kind: Metadata['kind']): { metadata?: Metadata; aliases: string[] } {
+function readMetadata(tree: Node, file: string, kind?: Metadata['kind']): { metadata?: Metadata; aliases: string[] } {
   const frontmatter = tree.children?.find((node) => node.type === 'yaml');
   if (!frontmatter) return { aliases: [] };
   let data: Record<string, unknown>;
@@ -148,10 +163,12 @@ function readMetadata(tree: Node, file: string, kind: Metadata['kind']): { metad
   if (typeof data !== 'object' || data === null || Array.isArray(data)) fail(file, frontmatter, '笔记属性必须是键值对象。');
   const aliases = Array.isArray(data.aliases) ? data.aliases.filter((item): item is string => typeof item === 'string') : [];
   if (data.publish !== true) return { aliases };
+  const noteKind = kind ?? data.kind;
+  if (noteKind !== 'knowledge' && noteKind !== 'journal') fail(file, frontmatter, 'kind 必须为 knowledge 或 journal。');
   const required = ['title', 'slug', 'summary'] as const;
   for (const field of required) if (typeof data[field] !== 'string' || !(data[field] as string).trim()) fail(file, frontmatter, `公开笔记缺少 ${field} 文本属性。`);
   const slug = data.slug as string;
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || reservedSlugs.has(slug)) fail(file, frontmatter, `slug 必须是未占用的小写英文短标识：${slug}`);
+  if (noteSlugAtPath(notePath(slug)) !== slug) fail(file, frontmatter, `slug 必须是未占用的小写英文短标识：${slug}`);
   if (!validDate(data.date)) fail(file, frontmatter, 'date 必须是有效的 YYYY-MM-DD 日期。');
   if (data.updated !== undefined && !validDate(data.updated)) fail(file, frontmatter, 'updated 必须是有效的 YYYY-MM-DD 日期。');
   if (typeof data.updated === 'string' && data.updated < data.date) fail(file, frontmatter, 'updated 不能早于 date。');
@@ -161,7 +178,7 @@ function readMetadata(tree: Node, file: string, kind: Metadata['kind']): { metad
     metadata: {
       title: (data.title as string).trim(), slug, summary: (data.summary as string).trim(),
       date: data.date, ...(data.updated ? { updated: data.updated as string } : {}),
-      tags: [...new Set((data.tags ?? []) as string[])], kind, publish: true,
+      tags: [...new Set((data.tags ?? []) as string[])], kind: noteKind, publish: true,
     },
   };
 }
@@ -180,23 +197,36 @@ async function readNotes(sourceDir: string): Promise<Note[]> {
       if (metadata) usedSlugs.add(metadata.slug);
       const source = metadata ? stripComments(original, entry) : '';
       const tree = metadata ? parser.parse(source) as Node : { type: 'root', children: [] };
-      const slugger = new GithubSlugger();
-      const headings = new Set<string>();
-      walk(tree, (node) => { if (node.type === 'heading') headings.add(slugger.slug(headingText(node, source))); });
-      notes.push({ relative: entry, absolute, source, tree, metadata, aliases, published: !!metadata, headings });
+      notes.push({ relative: entry, source, tree, metadata, aliases, published: !!metadata });
     }
   }
   return notes;
 }
 
+async function readManualNotes(projectDir: string): Promise<Map<string, Note>> {
+  const notes = new Map<string, Note>();
+  for (const relative of await listFiles(projectDir, manualNotesDirectory)) {
+    if (path.extname(relative).toLowerCase() !== '.md') continue;
+    const absolute = path.join(projectDir, relative);
+    const source = await fs.readFile(absolute, 'utf8');
+    const tree = parser.parse(source) as Node;
+    const { metadata, aliases } = readMetadata(tree, relative);
+    if (!metadata) fail(relative, undefined, '网站手动稿需要 publish: true。');
+    if (notes.has(metadata.slug)) fail(relative, undefined, `网站手动稿 slug 重复：${metadata.slug}`);
+    notes.set(metadata.slug, { relative, source, tree, metadata, aliases, published: true });
+  }
+  return notes;
+}
+
 function parseDestination(raw: string, note: Note, node: Node): { target: string; fragment: string } {
-  let decoded: string;
-  try { decoded = decodeURIComponent(raw); }
+  const hash = raw.indexOf('#');
+  let target: string, fragment: string;
+  try {
+    target = decodeURIComponent(hash < 0 ? raw : raw.slice(0, hash));
+    fragment = hash < 0 ? '' : decodeURIComponent(raw.slice(hash + 1));
+  }
   catch { fail(note.relative, node, `链接包含无效编码：${raw}`); }
-  if (decoded.includes('\\') || decoded.includes('\0')) fail(note.relative, node, '链接路径含有不支持的字符。');
-  const hash = decoded.indexOf('#');
-  const target = hash < 0 ? decoded : decoded.slice(0, hash);
-  const fragment = hash < 0 ? '' : decoded.slice(hash + 1);
+  if (target.includes('\\') || target.includes('\0') || fragment.includes('\0')) fail(note.relative, node, '链接路径含有不支持的字符。');
   if (fragment.startsWith('^') || fragment.includes('#^')) fail(note.relative, node, '第一版暂不支持块引用，请改为标题链接或普通正文。');
   if (target.includes('?')) fail(note.relative, node, '本地笔记及附件链接不支持查询参数。');
   return { target, fragment };
@@ -226,11 +256,32 @@ function resolveNote(target: string, note: Note, allNotes: Note[], sourceName: s
   return resolved;
 }
 
-function resolveAnchor(fragment: string, target: Note, from: Note, node: Node): string {
-  if (!fragment) return '';
-  const candidate = target.headings.has(fragment) ? fragment : headingSlug(fragment);
-  if (!target.headings.has(candidate)) fail(from.relative, node, `笔记 ${target.metadata?.title} 中没有标题：${fragment}`);
-  return `#${encodeURIComponent(candidate)}`;
+function noteBody(note: Note): string {
+  return serializer.stringify(note.tree as never).trim();
+}
+
+async function linkHeadingAnchors(pending: PendingAnchor[], manualNotes: Map<string, Note>): Promise<void> {
+  if (!pending.length) return;
+  const options = siteMarkdownOptions();
+  const renderer = await markdownProcessor({ ...options, rehypePlugins: [...options.rehypePlugins, collectHeadingAliases] })
+    .createRenderer({ syntaxHighlight: false });
+  const indexes = new Map<Note, { ids: Set<string>; aliases: Map<string, string> }>();
+  for (const { fragment, target, from, location, link } of pending) {
+    let index = indexes.get(target);
+    if (!index) {
+      const body = manualNotes.has(target.metadata!.slug) ? parseFrontmatter(target.source).content : noteBody(target);
+      const { metadata } = await renderer.render(body);
+      index = {
+        ids: new Set(metadata.headings.map((heading) => heading.slug).filter(Boolean)),
+        aliases: metadata.frontmatter.headingAliases as Map<string, string>,
+      };
+      indexes.set(target, index);
+    }
+    const normalized = headingSlug(fragment);
+    const candidate = index.ids.has(fragment) ? fragment : index.aliases.get(normalized) ?? normalized;
+    if (!index.ids.has(candidate)) fail(from.relative, location, `笔记 ${target.metadata?.title} 中没有标题：${fragment}`);
+    link.url = `${notePath(target.metadata!.slug)}#${encodeURIComponent(candidate)}`;
+  }
 }
 
 function isExternal(destination: string, note: Note, node: Node, image = false): boolean {
@@ -240,12 +291,22 @@ function isExternal(destination: string, note: Note, node: Node, image = false):
   return false;
 }
 
-function transformNote(note: Note, allNotes: Note[], assetNames: string[], sourceName: string, usedAssets: Set<string>, graph: NoteGraph): string {
-  const slug = note.metadata!.slug;
+function noteDefinitions(tree: Node): Map<string, Node> {
   const definitions = new Map<string, Node>();
-  walk(note.tree, (node) => { if (node.type === 'definition' && node.identifier && !definitions.has(node.identifier)) definitions.set(node.identifier, node); });
+  walk(tree, (node) => { if (node.type === 'definition' && node.identifier && !definitions.has(node.identifier)) definitions.set(node.identifier, node); });
+  return definitions;
+}
+
+function transformNote(note: Note, allNotes: Note[], publicBySlug: Map<string, Note>, assetNames: string[], sourceName: string, usedAssets: Set<string>, graph: NoteGraph, pending: PendingAnchor[]): void {
+  const slug = note.metadata!.slug;
+  const definitions = noteDefinitions(note.tree);
   const addOutgoing = (target: Note) => {
     if (target.metadata!.slug !== slug && !graph[slug]!.outgoing.includes(target.metadata!.slug)) graph[slug]!.outgoing.push(target.metadata!.slug);
+  };
+  const noteLink = (target: Note, fragment: string, location: Node, link: Node): string => {
+    addOutgoing(target);
+    if (fragment) pending.push({ target, fragment, from: note, location, link });
+    return notePath(target.metadata!.slug);
   };
   const assetUrl = (destination: string, node: Node, wiki: boolean, image: boolean): string => {
     const { target, fragment } = parseDestination(destination, note, node);
@@ -266,24 +327,24 @@ function transformNote(note: Note, allNotes: Note[], assetNames: string[], sourc
     usedAssets.add(selected);
     return `/published-assets/${encodePath(selected.slice('assets/'.length))}${fragment ? `#${fragment}` : ''}`;
   };
-  const linkUrl = (destination: string, node: Node, wiki: boolean): string => {
+  const linkUrl = (destination: string, node: Node, wiki: boolean, link = node): string => {
     if (isExternal(destination, note, node)) return destination;
-    if (!wiki && ['/', '/about/', '/contact/', '/projects/', '/notes/', '/notes/knowledge/', '/notes/journal/'].includes(destination)) return destination;
-    if (!wiki && /^\/notes\/[^/]+\/?(?:#.*)?$/.test(destination)) {
-      const match = destination.match(/^\/notes\/([^/]+)\/?(?:#(.*))?$/)!;
-      const target = allNotes.find((item) => item.metadata?.slug === match[1]);
-      if (!target) fail(note.relative, node, `找不到已公开的网址：${destination}`);
-      addOutgoing(target);
-      let fragment = '';
-      try { fragment = decodeURIComponent(match[2] ?? ''); } catch { fail(note.relative, node, '标题链接编码无效。'); }
-      return `/notes/${target.metadata!.slug}/${resolveAnchor(fragment, target, note, node)}`;
-    }
     const { target, fragment } = parseDestination(destination, note, node);
+    if (!wiki) {
+      const page = canonicalPagePath(target);
+      if (page) return `${page}${fragment ? `#${encodeURIComponent(fragment)}` : ''}`;
+      const slug = noteSlugAtPath(target);
+      if (slug) {
+        const publishedNote = publicBySlug.get(slug);
+        if (!publishedNote) fail(note.relative, node, `找不到已公开的网址：${destination}`);
+        return noteLink(publishedNote, fragment, node, link);
+      }
+    }
     const extension = path.posix.extname(target).toLowerCase();
     if (attachmentExtensions.has(extension) || ['.canvas', '.excalidraw'].includes(extension) || /(?:^|\/)assets\//.test(target)) return assetUrl(destination, node, wiki, false);
-    const resolved = resolveNote(target, note, allNotes, sourceName, wiki, node);
-    addOutgoing(resolved);
-    return `/notes/${resolved.metadata!.slug}/${resolveAnchor(fragment, resolved, note, node)}`;
+    const referenced = resolveNote(target, note, allNotes, sourceName, wiki, node);
+    const resolved = publicBySlug.get(referenced.metadata!.slug)!;
+    return noteLink(resolved, fragment, node, link);
   };
   const wikiNodes = (node: Node): Node[] => {
     const value = node.value ?? '';
@@ -308,7 +369,11 @@ function transformNote(note: Note, allNotes: Note[], assetNames: string[], sourc
           if (!width || width > 8192 || (height !== undefined && (!height || height > 8192))) fail(note.relative, diagnosticNode, '图片尺寸必须在 1–8192 之间。');
           output.push({ type: 'html', value: `<img src="${escapeHtml(url)}" alt="${escapeHtml(path.posix.basename(targetName))}" width="${width}"${height ? ` height="${height}"` : ''} loading="lazy" />` });
         } else output.push({ type: 'image', url, alt: path.posix.basename(targetName) });
-      } else output.push({ type: 'link', url: linkUrl(target!, diagnosticNode, true), children: [{ type: 'text', value: label || target!.replace(/\.md(?=#|$)/i, '') }] });
+      } else {
+        const link: Node = { type: 'link', children: [{ type: 'text', value: label || target!.replace(/\.md(?=#|$)/i, '') }] };
+        link.url = linkUrl(target!, diagnosticNode, true, link);
+        output.push(link);
+      }
       cursor = offset + match.length;
     }
     if (cursor < value.length) output.push({ type: 'text', value: value.slice(cursor) });
@@ -337,8 +402,6 @@ function transformNote(note: Note, allNotes: Note[], assetNames: string[], sourc
     parent.children = next;
   };
   transform(note.tree);
-  const body = serializer.stringify(note.tree as never).trim();
-  return `---\n${stringifyYaml(note.metadata, { lineWidth: 0 })}---\n\n${body}\n`;
 }
 
 async function existingSnapshot(projectDir: string): Promise<Map<string, Buffer>> {
@@ -352,7 +415,7 @@ async function existingSnapshot(projectDir: string): Promise<Map<string, Buffer>
 }
 
 async function assertSafeOutput(projectDir: string) {
-  for (const managed of [notesDirectory, assetsDirectory, graphFile]) {
+  for (const managed of [notesDirectory, manualNotesDirectory, assetsDirectory, graphFile]) {
     let cursor = projectDir;
     for (const part of managed.split('/')) {
       cursor = path.join(cursor, part);
@@ -418,14 +481,31 @@ export async function publishVault(options: PublicationOptions): Promise<Publica
     if (inside(sourceDir, output) || inside(output, sourceDir)) throw new PublishError('公开原稿目录与网站输出目录必须分开。');
   }
   const allNotes = await readNotes(sourceDir);
-  const published = allNotes.filter((note) => note.published);
+  const manualNotes = await readManualNotes(projectDir);
+  const selected = allNotes.filter((note) => note.published);
+  const published = selected.filter((note) => !manualNotes.has(note.metadata!.slug));
+  const skippedManualSlugs = selected.filter((note) => manualNotes.has(note.metadata!.slug)).map((note) => note.metadata!.slug).sort();
+  const publicBySlug = new Map([...published.map((note) => [note.metadata!.slug, note] as const), ...manualNotes]);
   const assetNames = await listFiles(sourceDir, 'assets');
   const usedAssets = new Set<string>();
-  const graph: NoteGraph = Object.fromEntries(published.map((note) => [note.metadata!.slug, { outgoing: [], incoming: [] }]));
+  const graph: NoteGraph = Object.fromEntries([...publicBySlug.keys()].map((slug) => [slug, { outgoing: [], incoming: [] }]));
   const snapshot = new Map<string, Buffer>();
+  const pendingAnchors: PendingAnchor[] = [];
+  for (const note of published) transformNote(note, allNotes, publicBySlug, assetNames, path.basename(sourceDir), usedAssets, graph, pendingAnchors);
+  await linkHeadingAnchors(pendingAnchors, manualNotes);
   for (const note of published) {
-    const markdown = transformNote(note, allNotes, assetNames, path.basename(sourceDir), usedAssets, graph);
+    const markdown = `---\n${stringifyYaml(note.metadata, { lineWidth: 0 })}---\n\n${noteBody(note)}\n`;
     snapshot.set(`${notesDirectory}/${note.metadata!.slug}.md`, Buffer.from(markdown));
+  }
+  for (const [slug, note] of manualNotes) {
+    const definitions = noteDefinitions(note.tree);
+    const outgoing = new Set<string>();
+    walk(note.tree, (node) => {
+      const url = node.type === 'link' ? node.url : node.type === 'linkReference' ? definitions.get(node.identifier ?? '')?.url : undefined;
+      const target = url && noteSlugAtPath(url.split('#', 1)[0]!);
+      if (target && target !== slug && publicBySlug.has(target)) outgoing.add(target);
+    });
+    graph[slug]!.outgoing = [...outgoing];
   }
   for (const [slug, links] of Object.entries(graph)) {
     links.outgoing.sort();
@@ -448,5 +528,5 @@ export async function publishVault(options: PublicationOptions): Promise<Publica
   for (const file of previous.keys()) if (!snapshot.has(file)) changes.push({ action: 'remove', path: file });
   changes.sort((a, b) => a.path.localeCompare(b.path, 'en'));
   if (options.write && changes.length) await commitSnapshot(projectDir, snapshot);
-  return { written: !!options.write, notes: published.length, assets: usedAssets.size, changes };
+  return { written: !!options.write, notes: published.length, manualNotes: manualNotes.size, skippedManualSlugs, assets: usedAssets.size, changes };
 }

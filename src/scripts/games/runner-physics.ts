@@ -139,10 +139,3 @@ export function stepRunner(original: RunnerState, seconds: number, random: () =>
   }
   return state;
 }
-
-export function readRunnerBest(value: string | null): number {
-  try {
-    const best: unknown = JSON.parse(value || 'null')?.best;
-    return typeof best === 'number' && Number.isSafeInteger(best) && best >= 0 && best <= 1_000_000_000 ? best : 0;
-  } catch { return 0; }
-}

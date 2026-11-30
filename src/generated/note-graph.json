@@ -14,5 +14,17 @@
     "incoming": [
       "public-notes"
     ]
+  },
+  "codex-obsidian": {
+    "outgoing": [],
+    "incoming": []
+  },
+  "codex-overdefense": {
+    "outgoing": [],
+    "incoming": []
+  },
+  "mattpocock-skills": {
+    "outgoing": [],
+    "incoming": []
   }
 }

@@ -1,11 +1,12 @@
 import { profile } from './profile';
+import { sitePaths } from '../lib/site-paths';
 
 export const site = {
   name: profile.displayName,
   title: profile.name,
   description: 'Evan Wu 的个人网站：记录 RISC-V、CATS-R4、FPGA、计算机系统的学习与实践，也分享阅读、故事和成长。',
   github: 'https://github.com/4520-Ui',
-  navigation: [{label:'首页',href:'/'},{label:'作品集',href:'/portfolio/'},{label:'记录',href:'/notes/'},{label:'关于我',href:'/aboutme/'}],
+  navigation: [{label:'首页',href:sitePaths.home},{label:'作品集',href:sitePaths.portfolio},{label:'记录',href:sitePaths.notes},{label:'关于我',href:sitePaths.about}],
   footerNote: '这里是 Evan 的项目、笔记和兴趣收藏。欢迎交流。',
 };
 

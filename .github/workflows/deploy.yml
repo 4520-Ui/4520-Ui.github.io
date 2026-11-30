@@ -25,6 +25,23 @@ jobs:
         env:
           SITE_URL: https://${{ github.repository_owner }}.github.io
           BASE_PATH: /
+      - run: python3 scripts/check-build.py /
+      - run: npx playwright install --with-deps chromium
+      - name: Test the built site in Chromium
+        shell: bash
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4321
+        run: |
+          ./node_modules/.bin/astro preview --host 127.0.0.1 --port 4321 --ignore-lock > astro-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --fail --silent --max-time 2 "$E2E_BASE_URL/" > /dev/null; then break; fi
+            if ! kill -0 "$preview_pid" 2>/dev/null; then cat astro-preview.log; exit 1; fi
+            sleep 1
+          done
+          curl --fail --silent --show-error --max-time 2 "$E2E_BASE_URL/" > /dev/null
+          npm run test:e2e
   build:
     if: github.event_name != 'pull_request'
     needs: verify

@@ -36,7 +36,7 @@ npm run preview
 | 路径 | 内容 |
 | --- | --- |
 | `/` | 自我介绍、经历、技能纸贴、当前项目和页底纸上跑酷 |
-| `/portfolio/` | 四个项目领域、项目展示和可调尺寸的项目库 |
+| `/portfolio/` | 已公开项目、可调卡片尺寸和继续探索的方向 |
 | `/projects/<slug>/` | 项目详情、正文和目录 |
 | `/aboutme/` | 兴趣拼贴、图片作品墙、动画与游戏区、阅读书墙、兴趣筛选、低调角落档案 |
 | `/notes/` | 全部公开记录 |
@@ -62,7 +62,8 @@ personal-site/
 │   ├── assets/profile/            # 原始头像与透明跑酷动作条
 │   ├── components/                # 导航、页脚、卡片、首页与游戏组件
 │   ├── content/projects/          # 手工维护的项目 Markdown
-│   ├── content/notes/             # 自动生成的公开笔记快照
+│   ├── content/notes/             # 由 Web-Publish 同步的笔记快照
+│   ├── content/manual-notes/      # 在网站维护的已公开成稿
 │   ├── data/                      # 身份、首页、领域、兴趣配置
 │   ├── generated/                 # 笔记引用关系
 │   ├── layouts/                   # 全局与文章布局
@@ -84,8 +85,9 @@ personal-site/
 | 姓名、邮箱、教育背景与基本资料 | `src/data/profile.ts` |
 | 网站简介、各页SEO摘要、GitHub、主导航与页脚简介 | `src/data/site.ts`；站点姓名默认从 `profile.ts` 生成 |
 | 首页标题、介绍要点、经历、技能 | `src/data/home.ts` |
-| 作品领域名称、顺序、介绍段落、打字机角色 | `src/data/portfolio.ts` |
+| 作品集简介和学习方向 | `src/data/portfolio.ts` |
 | 兴趣卡片、动漫/书籍收藏、分类、标签与旅程文字 | `src/data/interests.ts` |
+| 关于页拼贴和收藏封面 | `src/assets/interests/`，构建时生成不同尺寸的 WebP |
 | 主题颜色、字体、尺寸与动效变量 | `src/styles/tokens.css` |
 | 公共样式、响应式基础 | `src/styles/global.css` |
 | 作品、关于、联系、笔记与文章样式 | `src/styles/pages.css` |
@@ -100,7 +102,9 @@ personal-site/
 
 卡片摘要与简短说明使用 `supporting-copy` 类，字体由 `tokens.css` 的 `--font-supporting` 单独管理：Mac 优先苹方常规体，其他平台使用系统中文字体回退。此类只设置字体和字重；字号、颜色和行距由原组件维护，标题、导航、代码和文章正文沿用原字体。
 
-2026-11-01 按用户要求，知识文章改为直接导入完整 Obsidian 原稿，取代此前的个人经验梗概。四篇来源、哈希、章节和代码块核对记录保存在本机 `docs/ARTICLE_IMPORT_AUDIT.md`。原稿正文没有做 humanizer 重写；humanizer 仅用于页面介绍、列表摘要和建站说明。原知识库保持只读，修改文章时应先更新来源，再导入网站副本。当前三篇主题原稿尚在原知识库的整理区，后续接入 `Web-Publish` 时需按 slug 对齐这些完整正文；不要用旧的摘要稿覆盖它们。
+中文优先使用系统字体。正文采用苹方、微软雅黑等无衬线字体，纸刊标题采用宋体。系统缺少相应字形时使用站内提供的 Noto 字体。
+
+三篇完整技术文章和改版后的开站记录在 `src/content/manual-notes/` 维护。完整原稿的来源、章节和代码块核对记录保存在本机 `docs/ARTICLE_IMPORT_AUDIT.md`。由 Obsidian 定期更新的笔记从 `Web-Publish` 导出。
 
 跑酷动作条为 `src/assets/profile/leo-runner.png`，按横向四等分读取：跑步 A、跑步 B、跳跃、摔倒。组件通过 Astro 生成 1200px 宽的透明 WebP，避免把约 2MB 的原始 PNG 直接发送给访客。`src/scripts/games/runner-physics.ts` 管理跳跃、障碍、折页、收集与难度；`paper-run.ts` 管理画布、暂停和本机纪录（键 `leo.paper-run.v1`）。角色素材与字体来源保存在本机 `docs/ASSETS.md`。
 
@@ -159,7 +163,9 @@ npm run obsidian:preview
 
 也可通过 `npm run obsidian:check -- --source /absolute/path/to/Web-Publish` 临时指定目录。
 
-导出器只处理指定目录中已开启发布的笔记，只复制它们实际引用的附件。它管理 `src/content/notes/`、`src/generated/note-graph.json` 和 `public/published-assets/`，不反向修改 Obsidian、不自动提交或推送 Git。请在原稿里修改这些笔记，避免同时维护两份内容。
+同步稿在 `Web-Publish` 编辑。导出器以已开启发布的笔记及其实际引用的附件生成 `src/content/notes/`、`public/published-assets/` 和 `src/generated/note-graph.json`。
+
+网站手动稿在 `src/content/manual-notes/` 编辑，相关图片可存放在 `public/images/`。两类成稿都使用 `/notes/<slug>/`。手动稿和 `Web-Publish` 同名时，预演和同步会明确列出采用手动稿的 `slug`。要转交给 Obsidian 管理，先把当前成稿迁入 `Web-Publish` 并沿用 `slug`，再移出手动稿文件，通过预演确认待生成的快照后同步。
 
 已支持双链、别名、中文标题锚点、关联和反向链接、图片尺寸、表格、代码、脚注、Callout、KaTeX 公式和 Mermaid 图表。引用私有笔记、缺失附件、重名目标、重复 slug 或不支持的嵌入会产生清楚的校验错误；常规校验失败保留旧快照。具体限制与恢复边界见 [发布工具说明](scripts/obsidian/README.md)。
 
@@ -225,10 +231,10 @@ python3 scripts/check-build.py /personal-site/
 
 仓库 **Settings → Pages → Build and deployment → Source** 应选择 **GitHub Actions**。已有 `.github/workflows/deploy.yml`：
 
-- `main` 推送与 Pull Request 执行安装、单元测试和构建检查。
+- `main` 推送与 Pull Request 执行单元测试、构建、站内链接和标题锚点检查，再对构建产物运行 Chromium 浏览器测试。
 - 非 Pull Request 的运行通过 `configure-pages` 获取正式域名与路径，再构建、上传并部署。
 - 支持从 Actions 页面手动触发。
-- 当前工作流中的验证不代替本地浏览器视觉审查；构建失败不会替换上一版成功发布的网站。
+- 全部检查通过后才上传和发布构建产物。
 
 本地模拟正式域名和子路径：
 

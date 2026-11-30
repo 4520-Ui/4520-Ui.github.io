@@ -1,24 +1,28 @@
 ---
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
 import type { FavoriteWork } from '../data/interests';
-import { url } from '../lib/site';
 
 interface Props {
   work: FavoriteWork;
   index: number;
-  loading?: 'eager' | 'lazy';
 }
 
-const { work, index, loading = 'lazy' } = Astro.props;
+const { work, index } = Astro.props;
+const covers = import.meta.glob<ImageMetadata>('../assets/interests/covers/**/*.{jpg,jpeg,png,webp,avif}', { eager: true, import: 'default' });
+const cover = work.image ? covers[`../assets/interests/covers/${work.image}`] : undefined;
+if (work.image && !cover) throw new Error(`收藏封面不存在：${work.image}`);
+const widths = cover ? [192, 320, 480, 640, 800].filter(width => width < cover.width) : [];
 const fallbackAlt = work.category === '书籍' ? `${work.title} 书籍封面` : `${work.title} 宣传图`;
 ---
 <article class={`favorite-card tone-${work.tone} favorite-card-tilt-${index % 3}`} data-favorite-category={work.category}>
   <div class="favorite-card-art">
-    {work.image ? <img src={url(work.image)} alt={work.imageAlt ?? fallbackAlt} loading={loading} decoding={loading === 'eager' ? 'sync' : 'async'} /> : <span aria-hidden="true">{work.mark}</span>}
+    {cover ? <Image src={cover} width={Math.min(800, cover.width)} widths={widths} sizes="(max-width: 639px) calc(50vw - 28px), (max-width: 1023px) 44vw, 380px" format="webp" quality={78} alt={work.imageAlt ?? fallbackAlt} loading="lazy" decoding="async" /> : <span aria-hidden="true">{work.mark}</span>}
     <i aria-hidden="true"></i>
   </div>
   <div class="favorite-card-copy">
     <span>{work.meta === work.category ? work.category : `${work.category} / ${work.meta}`}</span>
-    <h3>{work.title}</h3>
+    <h4>{work.title}</h4>
     <p class="supporting-copy">{work.line}</p>
     {work.sourceUrl && <small>图源：<a href={work.sourceUrl} target="_blank" rel="noopener noreferrer">{work.sourceLabel}</a></small>}
   </div>

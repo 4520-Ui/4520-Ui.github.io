@@ -11,7 +11,8 @@ import remarkFrontmatter from 'remark-frontmatter';
 import remarkRehype from 'remark-rehype';
 import rehypeRaw from 'rehype-raw';
 import rehypeStringify from 'rehype-stringify';
-import { rehypeSite } from '../../src/plugins/markdown';
+import { rehypeSite, siteMarkdownOptions } from '../../src/plugins/markdown';
+import { unified as markdownProcessor, parseFrontmatter } from '@astrojs/markdown-remark';
 
 async function fixture(t: TestContext) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'obsidian-publisher-test-'));
@@ -100,6 +101,28 @@ test('published heading anchors match rendering for literal wiki examples, links
   await assert.rejects(() => f.run(), /没有标题/);
 });
 
+test('heading links use the ids produced by the website renderer after typography and footnotes', async (t) => {
+  const f = await fixture(t);
+  await f.put('knowledge/目标.md', note('target', [
+    '## Hardware -- trace',
+    '## Hardware -- trace',
+    '## 验证步骤[^source]',
+    '[第二个标题](#hardware----trace-1)',
+    '[^source]: 参考资料。',
+  ].join('\n\n')));
+  await f.put('knowledge/引用.md', note('ref', '[[目标#Hardware -- trace]]\n\n[验证](/notes/target/#验证步骤)'));
+  await f.run();
+  const target = await f.read('src/content/notes/target.md');
+  const ref = await f.read('src/content/notes/ref.md');
+  const renderer = await markdownProcessor(siteMarkdownOptions()).createRenderer({ syntaxHighlight: false });
+  const rendered = await renderer.render(parseFrontmatter(target).content);
+  const headings = rendered.metadata.headings.slice(0, 3).map(heading => heading.slug);
+  const hrefs = (content: string) => [...content.matchAll(/\/notes\/target\/#([^\s)]+)/g)].map(match => decodeURIComponent(match[1]!));
+  assert.deepEqual(headings, ['hardware--trace', 'hardware--trace-1', '验证步骤1']);
+  assert.deepEqual(hrefs(ref), [headings[0], headings[2]]);
+  assert.deepEqual(hrefs(target), [headings[1]]);
+});
+
 test('preview is read-only and repeat sync is idempotent', async (t) => {
   const f = await fixture(t);
   await f.put('knowledge/a.md', note('alpha'));
@@ -112,6 +135,30 @@ test('preview is read-only and repeat sync is idempotent', async (t) => {
   await f.put('knowledge/a.md', note('alpha', '修改后的文字。'));
   assert.equal((await f.run(false)).changes[0]?.action, 'change');
   assert.doesNotMatch(await f.read('src/content/notes/alpha.md'), /修改后的文字/);
+});
+
+test('manual notes own their published slugs and stay outside the sync snapshot', async (t) => {
+  const f = await fixture(t);
+  const manualPath = 'src/content/manual-notes/hand-edited.md';
+  const manual = note('hand-edited', '## 公开成稿\n\n[关联笔记](/notes/related/)', 'kind: knowledge\n');
+  await fs.mkdir(path.dirname(path.join(f.projectDir, manualPath)), { recursive: true });
+  await fs.writeFile(path.join(f.projectDir, manualPath), manual);
+  await f.put('knowledge/草稿旧副本.md', note('hand-edited', '旧版内容。'));
+  await f.put('knowledge/关联.md', note('related', '[[草稿旧副本#公开成稿|现有文章]]'));
+
+  const preview = await f.run(false);
+  assert.deepEqual(preview.skippedManualSlugs, ['hand-edited']);
+  assert.equal(preview.notes, 1);
+  assert.equal(await f.read(manualPath), manual);
+  assert.ok(preview.changes.every(change => !change.path.endsWith('hand-edited.md')));
+
+  await f.run();
+  assert.equal(await f.read(manualPath), manual);
+  assert.deepEqual(await fs.readdir(path.join(f.projectDir, 'src/content/notes')), ['related.md']);
+  assert.match(await f.read('src/content/notes/related.md'), /\/notes\/hand-edited\/#%E5%85%AC%E5%BC%80/);
+  const graph = JSON.parse(await f.read('src/generated/note-graph.json'));
+  assert.deepEqual(graph['hand-edited'], { outgoing: ['related'], incoming: ['related'] });
+  assert.deepEqual((await f.run(false)).changes, []);
 });
 
 test('file renames preserve public URLs and update/remove leaves shared assets intact', async (t) => {
@@ -182,6 +229,22 @@ test('table wikilinks support escaped alias pipes while escaped opening brackets
   assert.match(markdown, /\[概念\]\(\/notes\/alpha\/\)/);
   assert.match(markdown, /不存在/);
   assert.match(markdown, /\/notes\/knowledge\//);
+});
+
+test('published links accept official site pages and resolve old page addresses to them', async (t) => {
+  const f = await fixture(t);
+  await f.put('knowledge/a.md', note('alpha', [
+    '[作品集](/portfolio/)', '[关于我](/aboutme)', '[旧作品集](/projects/)',
+    '[旧关于页](/about/#books-wall-title)', '[首页](/)', '[成长记录](/notes/journal/)',
+  ].join('\n\n')));
+  await f.run();
+  const markdown = await f.read('src/content/notes/alpha.md');
+  assert.match(markdown, /\[作品集\]\(\/portfolio\/\)/);
+  assert.match(markdown, /\[关于我\]\(\/aboutme\/\)/);
+  assert.match(markdown, /\[旧作品集\]\(\/portfolio\/\)/);
+  assert.match(markdown, /\[旧关于页\]\(\/aboutme\/#books-wall-title\)/);
+  assert.match(markdown, /\[首页\]\(\/\)/);
+  assert.match(markdown, /\[成长记录\]\(\/notes\/journal\/\)/);
 });
 
 test('unpublished, unresolved and ambiguous notes fail with source position', async (t) => {

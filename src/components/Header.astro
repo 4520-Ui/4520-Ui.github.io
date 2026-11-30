@@ -5,9 +5,11 @@ import { site } from '../data/site';
 import { home } from '../data/home';
 import { profile } from '../data/profile';
 import { url } from '../lib/site';
+import { legacyPagePaths, sitePaths } from '../lib/site-paths';
 import Icon from './Icon.astro';
 const path = Astro.url.pathname;
-const active = (href:string) => href === '/' ? path === url('/') : path.startsWith(url(href)) || (href === '/portfolio/' && path.includes('/projects/')) || (href === '/aboutme/' && path.includes('/about/'));
+const active = (href:string) => href === sitePaths.home ? path === url(href) : path.startsWith(url(href)) ||
+  Object.entries(legacyPagePaths).some(([alias, canonical]) => canonical === href && path.startsWith(url(alias)));
 ---
 <header class="site-header">
   <div class="header-inner editorial-shell">
@@ -60,7 +62,7 @@ const active = (href:string) => href === '/' ? path === url('/') : path.startsWi
 .mobile-menu.is-open .mobile-nav a{opacity:1;transform:none}
 .mobile-menu.is-open .mobile-nav a:nth-child(2){transition-delay:60ms}.mobile-menu.is-open .mobile-nav a:nth-child(3){transition-delay:120ms}.mobile-menu.is-open .mobile-nav a:nth-child(4){transition-delay:180ms}
 .mobile-nav a>span{color:var(--accent);font-size:16px;font-style:normal}
-.mobile-nav a>svg{margin-left:auto}.mobile-nav a[aria-current=page]{color:var(--accent)}
+.mobile-nav a>svg{margin-left:auto}.mobile-nav a[aria-current=page]{box-shadow:inset 0 -3px var(--accent)}
 .mobile-social{display:flex;gap:30px;font-size:14px;font-weight:600}.menu-note{font:500 17px var(--font-display)}
 }
 </style>

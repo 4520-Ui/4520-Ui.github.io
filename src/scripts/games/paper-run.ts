@@ -1,7 +1,7 @@
 import { canvasContext, ignoreGameKey } from './runtime';
-import { jumpRunner, newRunner, readRunnerBest, runnerScene, RUNNER, stepRunner, type RunnerObstacle, type RunnerScene, type RunnerState } from './runner-physics';
-
-const STORAGE_KEY = 'leo.paper-run.v1';
+import { runnerScene, RUNNER, type RunnerObstacle, type RunnerScene } from './runner-physics';
+import { RunnerRound, type RunnerResult } from './runner-round';
+import { loadRunnerBest, readRunnerBest, RUNNER_RECORD_KEY, saveRunnerResult } from './runner-record';
 
 export function definePaperRun(): void {
   if (customElements.get('leo-paper-run')) return;
@@ -9,7 +9,7 @@ export function definePaperRun(): void {
     private events = new AbortController();
     private canvas!: HTMLCanvasElement;
     private context: CanvasRenderingContext2D | null = null;
-    private world!: RunnerState;
+    private round!: RunnerRound;
     private sprite = new Image();
     private best = 0;
     private animation = 0;
@@ -22,6 +22,8 @@ export function definePaperRun(): void {
     private sceneNoticeUntil = 0;
     private lastScene: RunnerScene = 'margin';
 
+    private get world() { return this.round.world; }
+
     connectedCallback(): void {
       this.events = new AbortController();
       const { signal } = this.events;
@@ -29,11 +31,12 @@ export function definePaperRun(): void {
       const motion = matchMedia('(prefers-reduced-motion: reduce)');
       this.reducedMotion = motion.matches;
       motion.addEventListener('change', event => { this.reducedMotion = event.matches; this.draw(); }, { signal });
-      try { this.best = readRunnerBest(localStorage.getItem(STORAGE_KEY)); } catch { this.best = 0; }
-      this.querySelector('[data-best]')!.textContent = String(this.best);
+      this.showBest(loadRunnerBest());
+      window.addEventListener('storage', event => {
+        if (event.key === RUNNER_RECORD_KEY) this.showBest(readRunnerBest(event.newValue));
+      }, { signal });
       this.querySelector('[data-chapter]')!.textContent = '1';
       this.sprite.addEventListener('load', () => this.draw(), { signal });
-      if (this.dataset.sprite) this.sprite.src = this.dataset.sprite;
       this.resize();
       if (!this.context) {
         this.say('这个浏览器暂不支持画布游戏，可以继续阅读网站内容。');
@@ -46,7 +49,7 @@ export function definePaperRun(): void {
       this.querySelector('[data-pause]')?.addEventListener('click', () => this.pause('已暂停，准备好再继续。'), { signal });
       this.canvas.addEventListener('keydown', this.keyDown, { signal });
       this.canvas.addEventListener('pointerdown', event => {
-        if (this.dataset.state !== 'playing' || document.body.classList.contains('menu-open')) return;
+        if (this.round.phase !== 'playing' || document.body.classList.contains('menu-open')) return;
         event.preventDefault();
         this.canvas.focus({ preventScroll: true });
         this.jump();
@@ -61,7 +64,8 @@ export function definePaperRun(): void {
         queueMicrotask(() => { if (!this.contains(document.activeElement)) this.pause('焦点离开游戏，已暂停。'); });
       }, { signal });
       this.viewObserver = new IntersectionObserver(entries => {
-        if (!entries[0]?.isIntersecting) this.pause('书页离开画面，跑酷已暂停。');
+        if (entries[0]?.isIntersecting) this.loadSprite();
+        else this.pause('书页离开画面，跑酷已暂停。');
       }, { threshold: .1 });
       this.viewObserver.observe(this.canvas);
       this.sizeObserver = new ResizeObserver(() => this.resize());
@@ -83,38 +87,35 @@ export function definePaperRun(): void {
     private resize(): void {
       const width = Math.max(320, Math.round(this.canvas.clientWidth));
       const height = Math.round(this.canvas.clientHeight) || 320;
-      if (this.world?.width === width && this.world.height === height) return;
-      this.pause('画面尺寸改变，跑酷已暂停。');
-      const fresh = newRunner(width, height);
-      if (this.world) {
-        const scale = width / this.world.width;
-        this.world = {
-          ...this.world, width, height, playerX: fresh.playerX,
-          obstacles: this.world.obstacles.map(obstacle => ({ ...obstacle, x: fresh.playerX + (obstacle.x - this.world.playerX) * scale })),
-          inspirations: this.world.inspirations.map(star => ({ ...star, x: fresh.playerX + (star.x - this.world.playerX) * scale })),
-        };
-      } else this.world = fresh;
+      const wasPlaying = this.round?.phase === 'playing';
+      if (!this.round) this.round = new RunnerRound(width, height);
+      else if (!this.round.resize(width, height)) return;
+      if (wasPlaying) {
+        cancelAnimationFrame(this.animation);
+        this.renderControls();
+        this.say('画面尺寸改变，跑酷已暂停。');
+      }
       this.context = canvasContext(this.canvas, width, height);
       this.draw();
     }
 
     private keyDown = (event: KeyboardEvent): void => {
       if (ignoreGameKey(event) || event.target !== this.canvas) return;
-      if (event.code === 'Escape' && this.dataset.state === 'playing') {
+      if (event.code === 'Escape' && this.round.phase === 'playing') {
         event.preventDefault();
         this.pause('已暂停，准备好再继续。');
-      } else if (event.code === 'Space' && this.dataset.state === 'playing') {
+      } else if (event.code === 'Space' && this.round.phase === 'playing') {
         event.preventDefault();
         if (!event.repeat) this.jump();
       }
     };
 
     private start(): void {
-      if (this.dataset.state === 'playing' || document.hidden || document.body.classList.contains('menu-open') || !this.context) return;
-      if (this.world.over) this.world = newRunner(this.world.width, this.world.height);
+      if (document.hidden || document.body.classList.contains('menu-open') || !this.context || !this.round.start()) return;
+      this.loadSprite();
       this.lastScene = runnerScene(this.world.elapsed);
       this.sceneNoticeUntil = 0;
-      this.setState('playing');
+      this.renderControls();
       this.canvas.focus({ preventScroll: true });
       this.say('开始跑酷！空格或点按画面跳跃，收集灵感。');
       this.previous = performance.now();
@@ -122,46 +123,57 @@ export function definePaperRun(): void {
       this.animation = requestAnimationFrame(this.frame);
     }
 
+    private loadSprite(): void {
+      if (!this.sprite.src && this.dataset.sprite) this.sprite.src = this.dataset.sprite;
+    }
+
     private restart(): void {
       cancelAnimationFrame(this.animation);
-      this.world = newRunner(this.world.width, this.world.height);
+      this.round.reset();
       this.pickupUntil = 0;
       this.sceneNoticeUntil = 0;
-      this.setState('idle');
+      this.renderControls();
       this.draw();
       this.start();
     }
 
     private jump(): void {
-      if (this.dataset.state !== 'playing') return;
-      this.world = jumpRunner(this.world);
+      this.round.jump();
       this.updateJumpState();
     }
 
     private pause(message: string): void {
-      if (this.dataset.state !== 'playing') return;
+      if (!this.round?.pause()) return;
       cancelAnimationFrame(this.animation);
-      this.setState('paused');
+      this.renderControls();
       this.say(message);
       this.draw();
     }
 
-    private finish(): void {
-      const previousBest = this.best;
-      this.best = Math.max(this.best, this.world.score);
-      let saved = true;
-      if (this.best > previousBest) {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ best: this.best })); } catch { saved = false; }
-      }
+    private showBest(best: number): void {
+      this.best = Math.max(this.best, best);
       this.querySelector('[data-best]')!.textContent = String(this.best);
-      this.setState('over');
-      this.querySelector('[data-overlay-kicker]')!.textContent = this.best > previousBest ? '新的个人纪录' : '喘口气，再出发';
-      this.querySelector('[data-overlay-title]')!.textContent = `这一页，跑了 ${this.world.score} 分。`;
-      this.querySelector('[data-overlay-description]')!.textContent = `收集 ${this.world.collected} 颗灵感 · 本机最佳 ${this.best} 分`;
-      this.say(`本局 ${this.world.score} 分，最佳 ${this.best} 分。${saved ? '点击再跑一次重新出发。' : '浏览器未允许保存纪录，本次游戏仍可继续。'}`);
+      if (this.round?.result) {
+        this.querySelector('[data-overlay-description]')!.textContent = `收集 ${this.round.result.collected} 颗灵感 · 本机最佳 ${this.best} 分`;
+      }
     }
 
-    private setState(state: 'idle' | 'playing' | 'paused' | 'over'): void {
+    private async finish(result: RunnerResult): Promise<void> {
+      const previousBest = this.best;
+      this.showBest(result.score);
+      this.renderControls();
+      this.querySelector('[data-overlay-kicker]')!.textContent = '喘口气，再出发';
+      this.querySelector('[data-overlay-title]')!.textContent = `这一页，跑了 ${result.score} 分。`;
+      const record = await saveRunnerResult(result.score, previousBest);
+      if (!this.isConnected) return;
+      this.showBest(record.best);
+      if (this.round.result !== result) return;
+      if (record.isRecord && result.score === this.best) this.querySelector('[data-overlay-kicker]')!.textContent = '新的个人纪录';
+      this.say(`本局 ${result.score} 分，最佳 ${this.best} 分。${record.saved ? '点击再跑一次重新出发。' : '浏览器未允许保存纪录，本次游戏仍可继续。'}`);
+    }
+
+    private renderControls(): void {
+      const state = this.round.phase;
       this.dataset.state = state;
       this.updateJumpState();
       this.querySelector<HTMLElement>('[data-overlay]')!.hidden = state === 'playing';
@@ -178,9 +190,9 @@ export function definePaperRun(): void {
     }
 
     private frame = (time: number): void => {
-      if (this.dataset.state !== 'playing') return;
+      if (this.round.phase !== 'playing') return;
       const before = this.world.collected;
-      this.world = stepRunner(this.world, Math.max(0, Math.min((time - this.previous) / 1000, .05)));
+      const result = this.round.advance((time - this.previous) / 1000);
       this.previous = time;
       if (this.world.collected > before) this.pickupUntil = this.world.elapsed + .65;
       const scene = runnerScene(this.world.elapsed);
@@ -191,7 +203,7 @@ export function definePaperRun(): void {
       }
       this.draw();
       this.updateJumpState();
-      if (this.world.over) { this.finish(); return; }
+      if (result) { void this.finish(result); return; }
       this.animation = requestAnimationFrame(this.frame);
     };
 
@@ -203,7 +215,7 @@ export function definePaperRun(): void {
 
     private draw(): void {
       const ctx = this.context;
-      if (!ctx || !this.world) return;
+      if (!ctx || !this.round) return;
       const state = this.world;
       const ground = state.height - RUNNER.groundInset;
       const ink = '#154ea3', accent = '#ed7651';
@@ -233,7 +245,7 @@ export function definePaperRun(): void {
         ctx.beginPath(); ctx.moveTo(x, ground + 11); ctx.lineTo(x + 34, ground + 11); ctx.stroke();
       }
       ctx.globalAlpha = 1;
-      if (this.dataset.state === 'idle') {
+      if (this.round.phase === 'idle') {
         this.drawObstacle({ id: 0, x: state.width * .68, width: 34, height: 37, kind: 'book', used: false }, ground);
         this.drawObstacle({ id: 1, x: state.width * .86, width: 42, height: 18, kind: 'fold', used: false }, ground);
       }
@@ -245,7 +257,7 @@ export function definePaperRun(): void {
         ctx.moveTo(0, -11); ctx.lineTo(3, -3); ctx.lineTo(11, 0); ctx.lineTo(3, 3);
         ctx.lineTo(0, 11); ctx.lineTo(-3, 3); ctx.lineTo(-11, 0); ctx.lineTo(-3, -3); ctx.closePath(); ctx.fill(); ctx.restore();
       });
-      if (!this.reducedMotion && this.dataset.state === 'playing' && state.jumpHeight === 0) {
+      if (!this.reducedMotion && this.round.phase === 'playing' && state.jumpHeight === 0) {
         ctx.fillStyle = accent; ctx.globalAlpha = .4;
         for (let i = 0; i < 3; i++) {
           const x = state.playerX - 14 - i * 18 - state.distance % 18;
@@ -276,7 +288,7 @@ export function definePaperRun(): void {
     private drawEditor(ground: number): void {
       const ctx = this.context!;
       const state = this.world;
-      const frame = state.over ? 3 : state.jumpHeight > .1 ? 2 : this.dataset.state === 'playing' && !this.reducedMotion ? Math.floor(state.elapsed * 8) % 2 : 0;
+      const frame = state.over ? 3 : state.jumpHeight > .1 ? 2 : this.round.phase === 'playing' && !this.reducedMotion ? Math.floor(state.elapsed * 8) % 2 : 0;
       const baseline = ground - state.jumpHeight + 5;
       if (this.sprite.complete && this.sprite.naturalWidth > 0) {
         const cell = this.sprite.naturalWidth / 4;

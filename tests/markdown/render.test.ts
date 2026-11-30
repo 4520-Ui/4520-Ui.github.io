@@ -72,3 +72,12 @@ test('domain-root deployments leave links unchanged and footnotes keep anchors',
   assert.match(html, /href="\/notes\/a\/"/);
   assert.match(html, /href="#user-content-fn-1"/);
 });
+
+test('canonical pages and legacy aliases receive the deployment prefix even when it matches a page name', async () => {
+  const parts = '[作品集](/portfolio/) [旧作品集](/projects/) [关于](/about/#books-wall-title)';
+  const html = await render(parts, '/portfolio/');
+  assert.match(html, /href="\/portfolio\/portfolio\/">作品集/);
+  assert.match(html, /href="\/portfolio\/portfolio\/">旧作品集/);
+  assert.match(html, /href="\/portfolio\/aboutme\/#books-wall-title">关于/);
+  assert.match(await render(parts), /href="\/aboutme\/#books-wall-title">关于/);
+});

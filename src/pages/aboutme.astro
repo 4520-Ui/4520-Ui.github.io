@@ -1,25 +1,29 @@
 ---
+import { Image } from 'astro:assets';
+import collage from '../assets/interests/about-collage.jpg';
 import { pageDescriptions } from '../data/site';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { profile } from '../data/profile';
 import { favoriteWorks, interests, journeys } from '../data/interests';
 import { url } from '../lib/site';
+import { sitePaths } from '../lib/site-paths';
 import FavoriteCard from '../components/FavoriteCard.astro';
 import InterestIntro from '../components/InterestIntro.astro';
 import InterestIllustration from '../components/InterestIllustration.astro';
 interface Props { legacyAlias?: boolean }
 const { legacyAlias = false } = Astro.props;
 const categories = [...new Set(interests.map(interest => interest.category))];
+const favoriteCategories = [...new Set(favoriteWorks.map(work => work.category))];
 const visualWorks = favoriteWorks.filter(work => work.category !== '书籍');
 const readingWorks = favoriteWorks.filter(work => work.category === '书籍');
 const imageSources = [...new Map(favoriteWorks.filter(work => work.sourceUrl).map(work => [work.sourceUrl, { label: work.sourceLabel, url: work.sourceUrl }])).values()];
 ---
-<BaseLayout title="关于我" description={pageDescriptions.about} noindex={legacyAlias} canonicalPath={url('/aboutme/')}>
+<BaseLayout title="关于我" description={pageDescriptions.about} noindex={legacyAlias} canonicalPath={url(sitePaths.about)}>
   <div class="about-page">
     <header class="about-heading"><p class="folio-kicker"><span>04</span> OFF THE PAGE / 课堂之外的我</p><h1>你好，我是 {profile.displayName}<span class="title-dot" aria-hidden="true">。</span></h1><p>写代码、做硬件之外，我也喜欢健身、读书、看动漫。</p></header>
     <section class="about-visual-intro shell" aria-labelledby="about-wall-title" data-reveal>
       <div class="about-visual-copy"><p class="eyebrow">A NOTE TO MYSELF / 写给自己</p><h2 id="about-wall-title" class="about-mantra"><span>总有人要成功，</span><span>为什么不是你？</span></h2><div class="about-wall-tags"><span>动画与游戏</span><span>阅读与成长</span><span>健身与探索</span></div></div>
-      <figure class="about-visual-figure"><img src={url('/images/about/about-collage.jpg')} alt="蓝橙纸贴拼贴：月台、游戏世界和带有芯片草图的笔记本" loading="eager" /><figcaption>学习、兴趣，还有想去看看的世界。</figcaption></figure>
+      <figure class="about-visual-figure"><Image src={collage} width={1200} widths={[400, 640, 800, 1200, 1440]} sizes="(max-width: 767px) calc(100vw - 80px), (max-width: 1023px) 52vw, 760px" format="webp" quality={80} alt="蓝橙纸贴拼贴：月台、游戏世界和带有芯片草图的笔记本" loading="eager" fetchpriority="high" /><figcaption>学习、兴趣，还有想去看看的世界。</figcaption></figure>
     </section>
     <InterestIntro />
 
@@ -34,17 +38,28 @@ const imageSources = [...new Map(favoriteWorks.filter(work => work.sourceUrl).ma
       <p class="sr-only" data-journey-status role="status"></p>
     </section>
 
-    <section class="favorite-section favorite-section-works shell" aria-labelledby="works-wall-title" data-reveal>
-      <div class="library-heading"><div><p class="eyebrow">WATCHED / PLAYED</p><h2 id="works-wall-title">动画与游戏</h2></div><span class="heading-rule"></span><label class="size-control"><span>卡片大小</span><input id="works-size" type="range" min="190" max="380" value="250" aria-label="动画与游戏卡片大小" /></label></div>
-      <p class="favorite-section-intro">一些喜欢的番剧、角色和游戏。看到熟悉的作品，也欢迎来找我聊聊。</p>
-      <div class="library-filters favorite-filters" role="group" aria-label="筛选作品"><button data-favorite-filter="" aria-pressed="true">全部</button><button data-favorite-filter="动画" aria-pressed="false">动画</button><button data-favorite-filter="游戏" aria-pressed="false">游戏</button><button data-favorite-filter="书籍" aria-pressed="false">书籍</button></div>
-      <div class="favorite-grid" data-favorite-grid="works">{visualWorks.map((work, index) => <FavoriteCard work={work} index={index} loading={index < 4 ? 'eager' : 'lazy'} />)}</div>
-    </section>
+    <section class="favorite-collection shell" aria-labelledby="collection-title">
+      <header class="favorite-collection-heading">
+        <h2 id="collection-title">我的收藏</h2>
+        <div class="library-filters favorite-filters" role="group" aria-label="筛选作品">
+          <button data-favorite-filter="" aria-pressed="true" aria-controls="favorite-results">全部</button>
+          {favoriteCategories.map(category => <button data-favorite-filter={category} aria-pressed="false" aria-controls="favorite-results">{category}</button>)}
+        </div>
+      </header>
+      <p class="sr-only" role="status" data-favorite-result></p>
+      <div id="favorite-results">
+        <section class="favorite-section favorite-section-works" aria-labelledby="works-wall-title" data-favorite-section data-reveal>
+          <div class="library-heading"><div><p class="eyebrow">WATCHED / PLAYED</p><h3 id="works-wall-title">动画与游戏</h3></div><span class="heading-rule"></span><label class="size-control"><span>卡片大小</span><input id="works-size" type="range" min="190" max="380" value="250" aria-label="动画与游戏卡片大小" /></label></div>
+          <p class="favorite-section-intro">一些喜欢的番剧、角色和游戏。看到熟悉的作品，也欢迎来找我聊聊。</p>
+          <div class="favorite-grid" data-favorite-grid="works">{visualWorks.map((work, index) => <FavoriteCard work={work} index={index} />)}</div>
+        </section>
 
-    <section class="favorite-section favorite-section-books shell" aria-labelledby="books-wall-title" data-reveal>
-      <div class="library-heading"><div><p class="eyebrow">READING / THINKING</p><h2 id="books-wall-title">我喜欢读的书</h2></div><span class="heading-rule"></span><label class="size-control"><span>卡片大小</span><input id="books-size" type="range" min="190" max="380" value="250" aria-label="书籍卡片大小" /></label></div>
-      <p class="favorite-section-intro">书单偏成长、心理学和沟通。遇到用得上的方法，我会记进 Obsidian，试过之后再回来补充。</p>
-      <div class="favorite-grid" data-favorite-grid="books">{readingWorks.map((work, index) => <FavoriteCard work={work} index={index} loading={index < 2 ? 'eager' : 'lazy'} />)}</div>
+        <section class="favorite-section favorite-section-books" aria-labelledby="books-wall-title" data-favorite-section data-reveal>
+          <div class="library-heading"><div><p class="eyebrow">READING / THINKING</p><h3 id="books-wall-title">我喜欢读的书</h3></div><span class="heading-rule"></span><label class="size-control"><span>卡片大小</span><input id="books-size" type="range" min="190" max="380" value="250" aria-label="书籍卡片大小" /></label></div>
+          <p class="favorite-section-intro">书单偏成长、心理学和沟通。遇到用得上的方法，我会记进 Obsidian，试过之后再回来补充。</p>
+          <div class="favorite-grid" data-favorite-grid="books">{readingWorks.map((work, index) => <FavoriteCard work={work} index={index} />)}</div>
+        </section>
+      </div>
     </section>
 
     <details class="interest-sources shell"><summary>图片来源 <span>作品与书籍封面 ↘</span></summary><p>封面和宣传图来自 Steam、AniList、Alpha Coders、Open Library 与书店公开页面；版权归原作者及权利方。每张图片的来源也标在对应卡片下方。</p><ul>{imageSources.map(source => <li><a href={source.url} target="_blank" rel="noreferrer">{source.label}</a></li>)}</ul></details>
@@ -92,10 +107,22 @@ const imageSources = [...new Map(favoriteWorks.filter(work => work.sourceUrl).ma
   }));
   const favoriteFilters = document.querySelectorAll<HTMLButtonElement>('[data-favorite-filter]');
   const favoriteCards = document.querySelectorAll<HTMLElement>('.favorite-card');
-  favoriteFilters.forEach(button => button.addEventListener('click', () => {
-    const category = button.dataset.favoriteFilter || '';
+  const favoriteSections = document.querySelectorAll<HTMLElement>('[data-favorite-section]');
+  const favoriteResult = document.querySelector('[data-favorite-result]');
+  function filterFavorites(category: string) {
     favoriteFilters.forEach(filter => filter.setAttribute('aria-pressed', String(filter.dataset.favoriteFilter === category)));
-    favoriteCards.forEach(card => { card.hidden = Boolean(category) && card.dataset.favoriteCategory !== category; });
+    let count = 0;
+    favoriteCards.forEach(card => {
+      card.hidden = Boolean(category) && card.dataset.favoriteCategory !== category;
+      if (!card.hidden) count++;
+    });
+    favoriteSections.forEach(section => { section.hidden = !section.querySelector('.favorite-card:not([hidden])'); });
+    if (favoriteResult) favoriteResult.textContent = `${category || '全部收藏'}共 ${count} 项`;
+  }
+  favoriteFilters.forEach(button => button.addEventListener('click', () => filterFavorites(button.dataset.favoriteFilter || '')));
+  document.querySelectorAll<HTMLAnchorElement>('.interest-intro-link').forEach(link => link.addEventListener('click', () => {
+    const section = document.getElementById(link.hash.slice(1))?.closest<HTMLElement>('[data-favorite-section]');
+    if (section?.hidden) filterFavorites('');
   }));
   for (const [inputId, selector, property] of [['works-size', '[data-favorite-grid="works"]', '--favorite-size'], ['books-size', '[data-favorite-grid="books"]', '--favorite-size'], ['interest-size', '.interest-library-grid', '--interest-size']]) {
     const input = document.getElementById(inputId!) as HTMLInputElement | null;

@@ -5,11 +5,11 @@
   /* Blue carries structure; orange is the single visual accent. */
   --cream:var(--paper); --charcoal:var(--ink-dark);
   --page-bg:var(--paper); --page-ink:var(--ink);
-  /* Manrope and Poppins keep Latin labels crisp; Noto covers Chinese glyphs. */
-  --font-body:'Manrope Variable','Noto Sans SC Variable','Avenir Next',system-ui,sans-serif;
+  /* Prefer installed Chinese fonts and download Noto only for missing glyphs. */
+  --font-body:'Manrope Variable','PingFang SC','Microsoft YaHei','Noto Sans CJK SC','Noto Sans SC Variable',system-ui,sans-serif;
   --font-supporting:'PingFang SC',-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei','Noto Sans SC Variable',sans-serif;
-  --font-display:'Poppins','Noto Serif SC Variable','Songti SC',Georgia,serif;
-  --font-art:'Poppins','Noto Serif SC Variable','STKaiti','Kaiti SC',cursive;
+  --font-display:'Poppins','Songti SC','Noto Serif CJK SC','SimSun','Noto Serif SC Variable',Georgia,serif;
+  --font-art:'Poppins','STKaiti','Kaiti SC','Noto Serif CJK SC','Noto Serif SC Variable',cursive;
   --font-sans:var(--font-body); --ease-out:cubic-bezier(.22,1,.36,1);
   --header-height:78px; --border-width:1px; --radius:4px;
   --shadow-color:rgb(34 48 67 / .12);

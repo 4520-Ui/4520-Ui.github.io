@@ -89,6 +89,17 @@ test('runner waits for explicit start and follows the introduction and skills', 
   expect(await gameNumber(game, '[data-score]')).toBe(0);
 });
 
+test('runner sprite is fetched when visitors reach the game', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const game = page.locator('leo-paper-run');
+  const sprite = new URL((await game.getAttribute('data-sprite'))!, page.url()).href;
+  const loaded = () => page.evaluate(url => performance.getEntriesByName(url, 'resource').length, sprite);
+  expect(await loaded()).toBe(0);
+  await game.scrollIntoViewIfNeeded();
+  await expect.poll(loaded).toBeGreaterThan(0);
+});
+
 test('runner accepts a focused jump and pauses without advancing the score', async ({ page }) => {
   await page.clock.install();
   const game = await openRunner(page);
@@ -122,7 +133,7 @@ test('natural collision ends a run, retry resets it and the best survives reload
   const result = await gameNumber(game, '[data-score]');
   expect(result).toBeGreaterThan(0);
   expect(await gameNumber(game, '[data-best]')).toBe(result);
-  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key) || 'null')?.best, runnerKey)).toBe(result);
+  await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) || 'null')?.best, runnerKey)).toBe(result);
   await game.locator('[data-restart]').click();
   await expect(game).toHaveAttribute('data-state', 'playing');
   expect(await gameNumber(game, '[data-score]')).toBe(0);
@@ -130,6 +141,37 @@ test('natural collision ends a run, retry resets it and the best survives reload
   await page.reload();
   await expect(game).toHaveAttribute('data-state', 'idle');
   expect(await gameNumber(game, '[data-best]')).toBe(result);
+});
+
+test('a lower run finishing later cannot overwrite a better record from another tab', async ({ page, context }) => {
+  await page.addInitScript(() => window.addEventListener('storage', event => event.stopImmediatePropagation(), true));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install();
+  const earlier = await openRunner(page);
+  await earlier.locator('[data-start]').click();
+  await page.clock.runFor(300);
+  await earlier.locator('[data-pause]').click();
+
+  const other = await context.newPage();
+  await other.setViewportSize({ width: 1440, height: 900 });
+  await other.bringToFront();
+  await other.clock.install();
+  const later = await openRunner(other);
+  await later.locator('[data-start]').click();
+  await other.clock.runFor(12_000);
+  await expect(later).toHaveAttribute('data-state', 'over');
+  const best = await gameNumber(later, '[data-score]');
+  await expect.poll(() => other.evaluate(key => JSON.parse(localStorage.getItem(key) || 'null')?.best, runnerKey)).toBe(best);
+  await other.close();
+
+  await page.bringToFront();
+  await earlier.locator('[data-start]').click();
+  await page.clock.runFor(12_000);
+  await expect(earlier).toHaveAttribute('data-state', 'over');
+  await expect(earlier.locator('[data-status]')).toContainText(`最佳 ${best} 分`);
+  expect(await gameNumber(earlier, '[data-score]')).toBeLessThan(best);
+  expect(await gameNumber(earlier, '[data-best]')).toBe(best);
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key) || 'null')?.best, runnerKey)).toBe(best);
 });
 
 test('runner pauses offscreen and when the mobile menu opens', async ({ page }) => {
@@ -245,7 +287,7 @@ test('project size control works and a project can be opened with the keyboard',
 test('project return restores the list position while main navigation starts at the top', async ({ page }) => {
   await page.goto('/portfolio/'); await settleFonts(page);
   const card = page.locator('.project-library-grid .project-card').first();
-  await card.scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo({ top: 160, behavior: 'instant' }));
   const previousY = await page.evaluate(() => scrollY);
   expect(previousY).toBeGreaterThan(0);
   await card.click();
@@ -291,6 +333,14 @@ test('about journey, combined filters and size control preserve real interests',
   await expect(page.locator('.favorite-card:visible')).toHaveCount(3);
   await favoriteFilters.getByRole('button', { name: '书籍', exact: true }).click();
   await expect(page.locator('.favorite-card:visible')).toHaveCount(13);
+  await expect(page.locator('#works-wall-title')).toBeHidden();
+  await expect(page.locator('#books-wall-title')).toBeVisible();
+  await expect(page.locator('[data-favorite-result]')).toHaveText('书籍共 13 项');
+  const worksLink = page.getByRole('link', { name: '看看作品墙', exact: true });
+  await worksLink.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#works-wall-title')).toBeInViewport();
+  await expect(page.locator('.favorite-card:visible')).toHaveCount(35);
   await favoriteFilters.getByRole('button', { name: '全部', exact: true }).click();
   const worksCard = page.locator('[data-favorite-grid="works"] .favorite-card').first();
   const worksBefore = (await worksCard.boundingBox())!.width;
@@ -328,10 +378,49 @@ test('public notes preserve Chinese anchors and two-way links', async ({ page })
   const anchor = page.getByRole('navigation', { name: '文章目录' }).locator('a').first();
   const href = await anchor.getAttribute('href'); expect(href).toMatch(/^#.+/);
   await anchor.click();
-  expect(decodeURIComponent(new URL(page.url()).hash)).toBe(href);
+  expect(decodeURIComponent(new URL(page.url()).hash)).toBe(decodeURIComponent(href!));
   await expect(page.locator('.article-relations')).toContainText('这些笔记引用了本页');
   await page.locator('.article-relations a[href$="/notes/a-place-to-grow/"]').first().click();
   await expect(page).toHaveURL(/\/notes\/a-place-to-grow\/$/);
+});
+
+test('mobile visitors can read the whole name, reach projects, and open a long note directory', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto('/');
+  await settleFonts(page);
+  const name = await page.locator('.hero-name').boundingBox();
+  expect(name!.x + name!.width).toBeLessThanOrEqual(320);
+  await page.getByRole('button', { name: '打开导航菜单' }).click();
+  const current = page.locator('.mobile-nav [aria-current="page"]');
+  const contrast = await current.evaluate(link => {
+    const brightness = (color: string) => color.match(/\d+/g)!.slice(0, 3).map(Number).map(component => {
+      const channel = component / 255;
+      return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+    }).reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index]!, 0);
+    const values = [brightness(getComputedStyle(link).color), brightness(getComputedStyle(link.closest('.mobile-menu')!).backgroundColor)];
+    return (Math.max(...values) + .05) / (Math.min(...values) + .05);
+  });
+  expect(contrast).toBeGreaterThanOrEqual(3);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/portfolio/');
+  const projects = page.locator('.project-card');
+  for (const title of [/RISC-V 五级流水线 CPU/, /CATS-R4 架构整理/]) {
+    await expect(projects.filter({ hasText: title })).toHaveCount(1);
+    await expect(projects.filter({ hasText: title })).toBeInViewport();
+  }
+
+  await page.goto('/notes/codex-obsidian/');
+  const directory = page.locator('.toc-inner');
+  await expect(directory).toHaveJSProperty('open', false);
+  await expect(page.locator('.prose > *').first()).toBeInViewport();
+  await directory.locator('summary').click();
+  const destination = directory.locator('a').first();
+  const id = decodeURIComponent((await destination.getAttribute('href'))!.slice(1));
+  await destination.click();
+  expect(decodeURIComponent(new URL(page.url()).hash)).toBe(`#${id}`);
+  await expect(page.locator('.prose h2').first()).toBeInViewport();
 });
 
 test('reduced motion keeps editorial content readable and leaves the game idle', async ({ page }) => {

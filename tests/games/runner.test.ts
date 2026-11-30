@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { jumpRunner, maximumRunnerSpeed, minimumRunnerGap, newRunner, readRunnerBest, runnerScene, RUNNER, runnerScore, stepRunner, type RunnerState } from '../../src/scripts/games/runner-physics';
+import { jumpRunner, maximumRunnerSpeed, minimumRunnerGap, newRunner, runnerScene, RUNNER, runnerScore, stepRunner, type RunnerState } from '../../src/scripts/games/runner-physics';
+import { readRunnerBest } from '../../src/scripts/games/runner-record';
+import { RunnerRound, type RunnerResult } from '../../src/scripts/games/runner-round';
 
 function advance(state: RunnerState, seconds: number): RunnerState {
   let result = state;
@@ -92,6 +94,31 @@ test('a fresh run removes all previous score, hazards, jump and collection state
   assert.equal(reset.jumpHeight, 0);
   assert.deepEqual(reset.obstacles, []);
   assert.deepEqual(reset.inspirations, []);
+});
+
+test('one round controls pause, resume, collision settlement and a reset', () => {
+  const round = new RunnerRound(390, 280);
+  round.advance(.05);
+  assert.equal(round.world.elapsed, 0);
+  assert.equal(round.start(), true);
+  round.advance(.05);
+  assert.equal(round.resize(800, 320), true);
+  assert.equal(round.phase, 'paused');
+  const pausedAt = round.world.elapsed;
+  round.advance(.05);
+  assert.equal(round.world.elapsed, pausedAt);
+  round.start();
+  let result: RunnerResult | undefined;
+  for (let frame = 0; frame < 240 && !result; frame++) result = round.advance(.05, () => .4);
+  assert.ok(result && result.score > 0);
+  assert.equal(round.phase, 'over');
+  assert.equal(round.result, result);
+  assert.equal(round.advance(.05), undefined);
+  assert.equal(round.result, result);
+  round.reset();
+  assert.equal(round.phase, 'idle');
+  assert.equal(round.result, undefined);
+  assert.equal(round.world.score, 0);
 });
 
 test('only a finite nonnegative integer is accepted as a saved personal record', () => {
