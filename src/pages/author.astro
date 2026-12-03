@@ -1,0 +1,57 @@
+---
+import '../styles/tokens.css';
+import '../styles/global.css';
+import '../styles/pages.css';
+import '../styles/author.css';
+import 'katex/dist/katex.min.css';
+import { url } from '../lib/site';
+const serviceOrigin = import.meta.env.PUBLIC_AUTHOR_ORIGIN || '';
+const siteHome = Astro.site && !['localhost','127.0.0.1'].includes(Astro.site.hostname)
+  ? new URL(url('/'), Astro.site).href : url('/');
+---
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="robots" content="noindex, nofollow"/><meta name="referrer" content="no-referrer"/>
+  <meta name="theme-color" content="#f7f2e8"/><title>作者工作台 · Evan Wu</title>
+</head>
+<body id="author" data-origin={serviceOrigin} data-site-home={siteHome}>
+  <header class="author-header"><a href={siteHome}>EVAN WU</a><span>作者工作台</span><button id="signout" hidden>退出登录</button></header>
+  <main>
+    <section id="welcome" class="author-welcome"><h1>作者工作台</h1><p id="welcome-status" role="status">正在连接写作服务…</p><button id="login" class="author-primary" hidden>用 GitHub 登录</button><button id="reconnect" hidden>重新连接</button></section>
+    <div id="studio" class="author-workspace" hidden>
+      <aside class="author-sidebar">
+        <h2>我的稿件</h2><button id="new-draft" class="author-new">＋ 新建草稿</button>
+        <nav id="draft-list" aria-label="私密草稿"></nav>
+        <details id="devices"><summary>连接 Obsidian</summary><p><a class="plugin-download" href={url('/author-tools/evan-site-drafts.zip')} download>下载 Obsidian 插件</a></p><p>解压到笔记库的 <code>.obsidian/plugins/</code>，在社区插件里启用。生成本机凭证，把导入地址和凭证粘贴到插件设置。</p><div id="device-list"></div>
+          <label>设备名称<input id="device-name" type="text" maxlength="60" placeholder="我的电脑"/></label>
+          <button id="create-device">生成连接凭证</button><div id="device-result" hidden><label>导入地址<input id="import-url" readonly /></label><label>一次性显示的凭证<input id="device-token" readonly type="password" /></label><button id="copy-token">复制凭证</button><button id="hide-token">收起凭证</button></div>
+        </details>
+      </aside>
+      <section id="empty" class="author-empty"><h2>开始一篇草稿</h2><p>从 Obsidian 发送笔记，或在这里新建文章。</p></section>
+      <section id="editor" class="author-paper" hidden>
+        <div class="author-topline"><span id="save-status" role="status" aria-live="polite"></span><button id="renew-session" hidden>重新登录</button><button id="retry-save" hidden>重试保存</button><button id="resolve-conflict" hidden>查看最新版本</button><button id="publish" class="author-primary">核对并发布</button></div>
+        <div id="publication-status" role="status"></div>
+        <label class="author-title">文章标题<input id="title" type="text" maxlength="200" placeholder="文章标题" /></label>
+        <details id="metadata"><summary>文章信息</summary><div class="author-fields">
+          <label>固定网址标识<input type="text" id="slug" autocapitalize="off" spellcheck="false" /></label><label>日期<input type="date" id="date"/></label>
+          <label>分类<select id="kind"><option value="knowledge">知识分享</option><option value="journal">成长记录</option></select></label><label>标签（逗号分隔）<input id="tags" type="text" /></label>
+          <label class="wide">摘要<textarea id="summary" rows="2"></textarea></label>
+        </div></details>
+        <details id="source-review" hidden><summary>原稿有更新，核对差异</summary><div id="changes"></div><button id="apply-changes">确认本次取舍</button></details>
+        <div class="author-tools" role="group" aria-label="编辑正文"><button data-mode="write" aria-pressed="true">写作</button><button data-mode="source" aria-pressed="false">源码</button><button data-mode="preview" aria-pressed="false">预览</button><span></span><button id="add-math">插入公式</button><button id="add-image">插入图片</button><input hidden id="image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"/></div>
+        <div id="live-body" class="prose author-body"></div>
+        <textarea id="raw-body" class="author-source" aria-label="Markdown 源码" spellcheck="false" hidden></textarea>
+        <button id="add-paragraph">＋ 段落</button>
+        <details id="asset-review"><summary>附件与私人链接</summary><div id="checks"></div></details>
+      </section>
+    </div>
+    <div id="notice" role="alert" hidden></div>
+  </main>
+  <dialog id="publish-dialog"><h2>确认公开这一版？</h2><p id="publish-name"></p><div id="publish-files"></div><p>发布成功后，访客可以阅读这篇文章和下列已引用附件。</p>
+    <div class="dialog-actions"><button id="cancel-publish">返回编辑</button><button id="confirm-publish" class="author-primary">确认发布</button></div></dialog>
+  <dialog id="conflict-dialog"><h2>另一台设备已更新草稿</h2><p>可以先导出本机修改，再载入远端最新版本。</p><div class="dialog-actions"><button id="keep-local">继续查看本机稿</button><button id="download-local">导出本机稿</button><button id="reload-draft" class="author-primary">载入远端稿</button></div></dialog>
+  <noscript>作者工作台需要启用 JavaScript。</noscript>
+  <script>import '../scripts/author/studio';</script>
+</body></html>

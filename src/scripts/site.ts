@@ -39,10 +39,13 @@ if(!motion.matches&&'IntersectionObserver' in window){
     element.classList.add('is-visible');
     entrance.unobserve(element);
   }),{threshold:0,rootMargin:'-6% 0px -6% 0px'});
-  reveals.forEach(element=>{element.classList.add('js-reveal');entrance.observe(element)});
+  reveals.forEach(element => {
+    element.classList.add(element.dataset.reveal === 'card' ? 'js-card-reveal' : 'js-reveal');
+    entrance.observe(element);
+  });
   motion.addEventListener('change',event=>{
     if(!event.matches)return;
     entrance.disconnect();
-    reveals.forEach(element=>element.classList.remove('js-reveal'));
+    reveals.forEach(element=>element.classList.remove('js-reveal', 'js-card-reveal'));
   });
 }

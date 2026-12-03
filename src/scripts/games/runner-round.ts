@@ -26,6 +26,7 @@ export class RunnerRound {
   pause(): boolean {
     if (this.status !== 'playing') return false;
     this.status = 'paused';
+    this.state = { ...this.state, jumpBufferedUntil: 0 };
     return true;
   }
 
@@ -40,10 +41,10 @@ export class RunnerRound {
   }
 
   resize(width: number, height: number): boolean {
-    const previous = this.state;
     const fresh = newRunner(width, height);
-    if (previous.width === fresh.width && previous.height === fresh.height) return false;
+    if (this.state.width === fresh.width && this.state.height === fresh.height) return false;
     this.pause();
+    const previous = this.state;
     const { playerX } = fresh;
     const scale = fresh.width / previous.width;
     const scaledX = (x: number) => playerX + (x - previous.playerX) * scale;

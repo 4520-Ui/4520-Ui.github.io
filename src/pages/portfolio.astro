@@ -12,7 +12,7 @@ const firstProjectByCategory = new Map(portfolioDomains.map(domain => [domain.id
 const otherDirections = portfolioDomains.filter(domain => !firstProjectByCategory.get(domain.id));
 ---
 <BaseLayout title="作品集" description={pageDescriptions.portfolio} noindex={legacyAlias} canonicalPath={url(sitePaths.portfolio)}>
-  <div class="portfolio-page">
+  <div class="portfolio-page" data-list-path={url(sitePaths.portfolio)}>
     <header class="portfolio-intro portfolio-shell">
       <p class="folio-kicker">WORKS / 硬件与系统实践</p>
       <h1>作品集<span class="title-dot" aria-hidden="true">。</span></h1>
@@ -34,15 +34,3 @@ const otherDirections = portfolioDomains.filter(domain => !firstProjectByCategor
     </aside>}
   </div>
 </BaseLayout>
-<script>
-  const size = document.querySelector<HTMLInputElement>('#project-size');
-  const grid = document.querySelector<HTMLElement>('.project-library-grid');
-  function updateCardSize() {
-    if (!size || !grid) return;
-    const width = Number(size.value);
-    grid.style.setProperty('--project-size', `${width}px`);
-    grid.dataset.cardMode = width >= 320 ? 'full' : 'compact';
-  }
-  size?.addEventListener('input', updateCardSize);
-  updateCardSize();
-</script>

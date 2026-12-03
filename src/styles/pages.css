@@ -16,12 +16,22 @@
 .project-library-heading h2{margin:0;font-size:26px}
 .project-library-heading h2 span{margin-left:6px;color:var(--ink-soft);font:500 15px var(--font-body);font-variant-numeric:tabular-nums}
 .project-library-grid{--project-size:400px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--project-size)),1fr));gap:24px}
-.project-card{display:block;min-width:0;overflow:hidden;border:1px solid #c2c5c6;background:#fffaf2;color:var(--ink);box-shadow:2px 4px 0 #303c5210;text-decoration:none;transition:transform .5s var(--ease-out),box-shadow .3s var(--ease-out)}
-.project-card:is(:hover,:focus-visible){transform:translateY(-4px);box-shadow:3px 8px 0 #303c5210}.project-card:active{transform:translateY(-1px)}
+.project-card{display:block;min-width:0;overflow:hidden;border:1px solid #c2c5c6;background:#fffaf2;color:var(--ink);box-shadow:2px 4px 0 #303c5210;text-decoration:none}
 .project-visual{aspect-ratio:16/9;overflow:hidden;background:#ecede8}
-.project-visual img{width:100%;height:100%;object-fit:cover;transition:transform .5s var(--ease-out)}
-.project-card:hover .project-visual img{transform:scale(1.025)}
+.project-visual img{width:100%;height:100%;object-fit:cover}
 .project-copy{padding:20px}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .project-card{transition:transform .28s var(--ease-out),box-shadow .28s var(--ease-out)}
+  .project-visual img,.project-copy{transition:transform .28s var(--ease-out)}
+  .project-card:is(:hover,:focus-visible){transform:translateY(-3px);box-shadow:3px 8px 0 #303c521c}
+  .project-card:is(:hover,:focus-visible) .project-visual img{transform:scale(1.025)}
+  .project-card:is(:hover,:focus-visible) .project-copy{transform:translateY(-2px)}
+  .project-card:active{transform:translateY(-1px)}
+}
+@media (max-width:767px) and (prefers-reduced-motion:no-preference){
+  .js-card-reveal{transition:opacity .32s var(--ease-out),translate .32s var(--ease-out)}
+  .js-card-reveal:not(.is-visible):not(:focus-visible){opacity:.82;translate:0 8px}
+}
 .project-copy h3{margin:0 0 6px;font-size:23px;line-height:1.45}
 .project-role{color:var(--ink-soft);font-size:13px;font-weight:550}
 .project-card-summary{margin-top:10px;color:var(--ink-dark);font-size:14px;line-height:1.75}

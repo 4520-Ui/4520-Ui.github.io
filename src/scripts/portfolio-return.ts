@@ -1,5 +1,5 @@
 const key = 'leo:portfolio-return';
-interface ReturnPosition { listPath: string; projectPath: string; y: number; returning?: boolean }
+interface ReturnPosition { listPath: string; projectPath: string; y: number; size?: number; returning?: boolean }
 
 function read(): ReturnPosition | undefined {
   try {
@@ -27,16 +27,33 @@ export function setupPortfolioReturn() {
   const position = read();
 
   if (portfolio) {
+    const size = portfolio.querySelector<HTMLInputElement>('#project-size');
+    const grid = portfolio.querySelector<HTMLElement>('.project-library-grid');
+    const listPath = portfolio.dataset.listPath || location.pathname;
+    const returning = position?.returning && position.listPath === listPath;
+    function updateCardSize() {
+      if (!size || !grid) return;
+      grid.style.setProperty('--project-size', `${size.valueAsNumber}px`);
+      grid.dataset.cardMode = size.valueAsNumber >= 320 ? 'full' : 'compact';
+    }
+    if (size && returning && typeof position.size === 'number' && Number.isFinite(position.size)) {
+      size.valueAsNumber = position.size;
+    }
+    size?.addEventListener('input', updateCardSize);
+    updateCardSize();
     save();
     portfolio.addEventListener('click', event => {
       if (!ordinaryClick(event) || !(event.target instanceof Element)) return;
       const card = event.target.closest<HTMLAnchorElement>('a.project-card');
       if (!card) return;
-      save({ listPath: location.pathname, projectPath: new URL(card.href).pathname, y: window.scrollY });
+      save({ listPath, projectPath: new URL(card.href).pathname, y: window.scrollY, size: size?.valueAsNumber });
     });
-    if (position?.returning && position.listPath === location.pathname) {
+    if (returning) {
       void document.fonts.ready.then(() => requestAnimationFrame(() => {
         window.scrollTo({ top: position.y, behavior: 'instant' });
+        const card = Array.from(portfolio.querySelectorAll<HTMLAnchorElement>('.project-card'))
+          .find(link => new URL(link.href).pathname === position.projectPath);
+        card?.focus({ preventScroll: true });
       }));
     }
   } else if (back && position?.projectPath === location.pathname && position.listPath === new URL(back.href).pathname) {

@@ -45,11 +45,19 @@ export function definePaperRun(): void {
       }
       this.querySelector('[data-start]')?.addEventListener('click', () => this.start(), { signal });
       this.querySelector('[data-restart]')?.addEventListener('click', () => this.restart(), { signal });
-      this.querySelector('[data-jump]')?.addEventListener('click', () => this.jump(), { signal });
+      const jumpButton = this.querySelector<HTMLButtonElement>('[data-jump]')!;
+      jumpButton.addEventListener('pointerdown', event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        event.preventDefault();
+        this.canvas.focus({ preventScroll: true });
+        this.jump();
+      }, { signal });
+      // Keyboard and assistive technologies activate the button without a pointer press.
+      jumpButton.addEventListener('click', event => { if (event.detail === 0) this.jump(); }, { signal });
       this.querySelector('[data-pause]')?.addEventListener('click', () => this.pause('已暂停，准备好再继续。'), { signal });
       this.canvas.addEventListener('keydown', this.keyDown, { signal });
       this.canvas.addEventListener('pointerdown', event => {
-        if (this.round.phase !== 'playing' || document.body.classList.contains('menu-open')) return;
+        if (!event.isPrimary || event.button !== 0 || this.round.phase !== 'playing' || document.body.classList.contains('menu-open')) return;
         event.preventDefault();
         this.canvas.focus({ preventScroll: true });
         this.jump();
@@ -59,8 +67,9 @@ export function definePaperRun(): void {
       document.addEventListener('pointerdown', event => {
         if (!this.contains(event.target as Node)) this.pause('已暂停，随时回来继续。');
       }, { signal });
-      this.addEventListener('focusout', () => {
-        // Wait until focus has reached its next target so moving between game controls is safe.
+      this.addEventListener('focusout', event => {
+        if (event.relatedTarget instanceof Node && this.contains(event.relatedTarget)) return;
+        // A browser can omit the destination when focus leaves the document.
         queueMicrotask(() => { if (!this.contains(document.activeElement)) this.pause('焦点离开游戏，已暂停。'); });
       }, { signal });
       this.viewObserver = new IntersectionObserver(entries => {
@@ -230,7 +239,9 @@ export function definePaperRun(): void {
       ctx.fillStyle = sceneInk;
       ctx.font = '600 11px sans-serif';
       ctx.globalAlpha = .6;
-      ctx.fillText(`${this.sceneLabel(scene)} / ${String(Math.floor(state.elapsed / 10) + 1).padStart(2, '0')}`, 24, 27);
+      ctx.textAlign = 'right';
+      ctx.fillText(`${this.sceneLabel(scene)} / ${String(Math.floor(state.elapsed / 10) + 1).padStart(2, '0')}`, state.width - 20, 27);
+      ctx.textAlign = 'left';
       ctx.strokeStyle = ink;
       ctx.lineWidth = 1;
       ctx.globalAlpha = .13;
@@ -275,7 +286,7 @@ export function definePaperRun(): void {
         ctx.restore();
       }
       if (state.elapsed < this.pickupUntil) {
-        ctx.font = '600 17px sans-serif'; ctx.fillStyle = accent;
+        ctx.font = '600 17px sans-serif'; ctx.fillStyle = '#a44324';
         ctx.fillText(`${this.pickupLabel(state.collected)} +25`, state.playerX + 42, ground - state.jumpHeight - 80);
       }
       const score = this.querySelector('[data-score]')!;
@@ -288,18 +299,32 @@ export function definePaperRun(): void {
     private drawEditor(ground: number): void {
       const ctx = this.context!;
       const state = this.world;
-      const frame = state.over ? 3 : state.jumpHeight > .1 ? 2 : this.round.phase === 'playing' && !this.reducedMotion ? Math.floor(state.elapsed * 8) % 2 : 0;
+      const airborne = state.jumpHeight > .1 || state.velocity > 0;
+      const frame = state.over ? 3 : airborne ? 2 : this.round.phase === 'playing' && !this.reducedMotion ? Math.floor(state.elapsed * 8) % 2 : 0;
       const baseline = ground - state.jumpHeight + 5;
+      const center = state.playerX + RUNNER.playerWidth / 2;
+      const landing = Math.max(0, 1 - (state.elapsed - state.landedAt) / .14);
+      const stretch = Math.max(0, state.velocity / RUNNER.foldJumpSpeed) ** 3;
+      const pose = this.reducedMotion ? 0 : stretch * .055 - landing * .1;
+
+      // The foot shadow stays on the paper so the landing point remains readable.
+      ctx.save();
+      ctx.fillStyle = 'rgb(58 51 47 / .14)';
+      ctx.beginPath();
+      ctx.ellipse(center, ground + 2, 16 / (1 + state.jumpHeight / 150), 2, 0, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.translate(center, baseline);
+      ctx.scale(1 - pose, 1 + pose);
       if (this.sprite.complete && this.sprite.naturalWidth > 0) {
         const cell = this.sprite.naturalWidth / 4;
         const height = 104;
         const width = height * cell / this.sprite.naturalHeight;
-        ctx.drawImage(this.sprite, frame * cell, 0, cell, this.sprite.naturalHeight,
-          state.playerX + RUNNER.playerWidth / 2 - width / 2, baseline - height, width, height);
+        ctx.drawImage(this.sprite, frame * cell, 0, cell, this.sprite.naturalHeight, -width / 2, -height, width, height);
+        ctx.restore();
         return;
       }
-      // A small line drawing keeps the game playable if the optional artwork cannot load.
-      ctx.save(); ctx.translate(state.playerX + 14, baseline - 6);
+      // The same stance is used for the fallback line drawing.
+      ctx.translate(0, -6);
       ctx.strokeStyle = '#154ea3'; ctx.fillStyle = '#ed7651'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(0, -39); ctx.lineTo(0, -17); ctx.lineTo(-13, -2); ctx.moveTo(0, -17); ctx.lineTo(13, -2);
       ctx.moveTo(-16, -28); ctx.lineTo(0, -35); ctx.lineTo(16, -24); ctx.stroke();
@@ -313,9 +338,10 @@ export function definePaperRun(): void {
       ctx.save(); ctx.translate(x, ground);
       ctx.strokeStyle = '#154ea3'; ctx.lineWidth = 2;
       if (kind === 'fold') {
-        ctx.fillStyle = 'rgba(237,118,81,.18)';
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(width / 2, -height); ctx.lineTo(width, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(width / 2, -height); ctx.lineTo(width / 2 + 4, 0); ctx.stroke();
+        const foldHeight = obstacle.used ? 4 : height;
+        ctx.fillStyle = obstacle.used ? '#ebd8c7' : '#ffb388';
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(width / 2, -foldHeight); ctx.lineTo(width, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(width / 2, -foldHeight); ctx.lineTo(width / 2 + 4, 0); ctx.stroke();
       } else if (kind === 'book') {
         ctx.fillStyle = '#f7f2e8'; ctx.fillRect(0, -height, width, height);
         ctx.strokeRect(0, -height, width, height);

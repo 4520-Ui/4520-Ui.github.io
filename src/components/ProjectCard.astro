@@ -4,7 +4,7 @@ import { url } from '../lib/site';
 interface Props { project: CollectionEntry<'projects'>; anchor?: string }
 const { project, anchor } = Astro.props;
 ---
-<a class="project-card" id={anchor} href={url(`/projects/${project.data.slug}/`)}>
+<a class="project-card" data-reveal="card" id={anchor} href={url(`/projects/${project.data.slug}/`)}>
   <div class="project-visual"><img src={url(project.data.cover)} width="800" height="560" loading="lazy" alt="" /></div>
   <div class="project-copy">
     <h3 id={anchor && `${anchor}-title`}>{project.data.title}</h3>

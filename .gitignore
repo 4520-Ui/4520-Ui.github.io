@@ -13,3 +13,8 @@ dist/
 *.log
 test-results/
 playwright-report/
+author-service/static/
+author-service/.assets-*/
+author-service/.wrangler/
+author-service/.dev.vars*
+author-service/wrangler.local.jsonc

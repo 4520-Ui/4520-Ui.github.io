@@ -11,7 +11,7 @@ import { url } from '../lib/site';
     <div class="footer-hello"><Image src={brand.avatar} width={90} height={90} densities={[1,2]} alt={brand.avatarAlt} format="webp" loading="lazy"/><div><p class="eyebrow">THANKS FOR STOPPING BY</p><h2>翻到这里，交个朋友吧。</h2><a class="footer-email" href={`mailto:${profile.email}`}>{profile.email} ↗</a></div></div>
     <nav aria-label="页脚导航">{site.navigation.map(item => <a href={url(item.href)}>{item.label}</a>)}<a href={url('/contact/')}>联系我 ↗</a><a href={site.github} target="_blank" rel="noopener noreferrer">GitHub ↗</a></nav>
   </div>
-  <div class="footer-bottom"><span>© {new Date().getFullYear()} {home.name}</span><span>保持好奇，下一页见。</span><a href="#main">回到页首 ↑</a></div>
+  <div class="footer-bottom"><span>© {new Date().getFullYear()} {home.name}</span><span>保持好奇，下一页见。</span>{import.meta.env.PUBLIC_AUTHOR_ORIGIN && <a href={url('/author/')}>作者入口</a>}<a href="#main">回到页首 ↑</a></div>
 </footer>
 <style>
 .site-footer{border-top:1.5px solid var(--ink);padding-block:38px 20px;margin-top:40px}

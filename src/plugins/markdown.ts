@@ -7,7 +7,7 @@ import type { UnifiedProcessorOptions } from '@astrojs/markdown-remark';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
-import { canonicalPagePath, withSiteBase } from '../lib/site-paths';
+import { canonicalPagePath, withSiteBase } from '../lib/site-paths.ts';
 
 const calloutLabels: Record<string, string> = {
   note: '笔记', abstract: '摘要', summary: '摘要', tldr: '摘要',

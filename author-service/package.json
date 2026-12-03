@@ -1,0 +1,20 @@
+{
+  "name": "evan-wu-author-service",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "build": "wrangler deploy --dry-run --config wrangler.example.jsonc",
+    "configure:deploy": "node scripts/configure-deploy.mjs",
+    "check:deploy": "wrangler deploy --dry-run --config wrangler.jsonc",
+    "deploy:secrets": "bash scripts/deploy-with-secrets.sh",
+    "test:workerd": "node test/workerd-smoke.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.170.0"
+  }
+}

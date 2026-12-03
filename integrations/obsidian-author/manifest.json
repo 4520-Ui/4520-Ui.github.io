@@ -1,0 +1,9 @@
+{
+  "id": "evan-site-drafts",
+  "name": "Evan Wu 文章草稿",
+  "version": "1.0.0",
+  "minAppVersion": "1.11.4",
+  "description": "将当前笔记与其引用的图片送到私密网站草稿，供作者修改和发布。",
+  "author": "Evan Wu",
+  "isDesktopOnly": false
+}

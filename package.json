@@ -12,7 +12,10 @@
     "test:e2e": "playwright test",
     "obsidian:check": "node --import tsx scripts/obsidian/cli.ts",
     "obsidian:sync": "node --import tsx scripts/obsidian/cli.ts --write",
-    "obsidian:preview": "npm run obsidian:sync && npm run dev"
+    "obsidian:preview": "npm run obsidian:sync && npm run dev",
+    "author:plugin": "node scripts/author/build-plugin.mjs",
+    "author:assets": "npm run build && node scripts/author/pack-worker.mjs",
+    "test:author-flow": "node --import tsx tests/author/workflow.mjs"
   },
   "engines": {
     "node": ">=24.0.0"
@@ -29,6 +32,7 @@
     "@types/mdast": "^4.0.4",
     "@types/node": "^26.6.5",
     "astro": "^7.4.2",
+    "diff": "^9.0.0",
     "github-slugger": "^2.0.0",
     "katex": "^0.19.1",
     "mermaid": "^12.2.0",
@@ -48,6 +52,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@playwright/test": "^1.64.1"
+    "@playwright/test": "^1.64.1",
+    "esbuild": "^0.28.2"
   }
 }

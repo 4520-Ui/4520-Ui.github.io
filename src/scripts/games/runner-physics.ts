@@ -2,6 +2,8 @@
 export const RUNNER = {
   gravity: 1800,
   jumpSpeed: 630,
+  jumpBufferSeconds: .12,
+  foldJumpSpeed: 680,
   playerWidth: 28,
   playerHeight: 48,
   groundInset: 48,
@@ -18,6 +20,7 @@ export interface RunnerObstacle {
   height: number;
   kind: ObstacleKind;
   used: boolean;
+  landingOnly?: boolean;
 }
 export interface Inspiration { id: number; x: number; y: number; taken: boolean }
 export interface RunnerState {
@@ -26,6 +29,8 @@ export interface RunnerState {
   playerX: number;
   jumpHeight: number;
   velocity: number;
+  jumpBufferedUntil: number;
+  landedAt: number;
   distance: number;
   elapsed: number;
   speed: number;
@@ -42,7 +47,7 @@ export function newRunner(width: number, height = 320): RunnerState {
   const worldWidth = Math.max(320, width);
   return {
     width: worldWidth, height, playerX: Math.min(104, worldWidth * .2),
-    jumpHeight: 0, velocity: 0, distance: 0, elapsed: 0,
+    jumpHeight: 0, velocity: 0, jumpBufferedUntil: 0, landedAt: -1, distance: 0, elapsed: 0,
     speed: RUNNER.initialSpeed, score: 0, collected: 0, over: false,
     obstacles: [], inspirations: [], untilSpawn: 1.5, sequence: 0,
   };
@@ -54,8 +59,10 @@ export function runnerScene(elapsed: number): RunnerScene {
 }
 
 export function jumpRunner(state: RunnerState): RunnerState {
-  if (state.over || state.jumpHeight > .01 || state.velocity !== 0) return state;
-  return { ...state, velocity: RUNNER.jumpSpeed };
+  if (state.over) return state;
+  if (state.velocity < 0) return { ...state, jumpBufferedUntil: state.elapsed + RUNNER.jumpBufferSeconds };
+  if (state.jumpHeight > .01 || state.velocity !== 0) return state;
+  return { ...state, velocity: RUNNER.jumpSpeed, jumpBufferedUntil: 0 };
 }
 
 /** A complete jump plus reaction time, measured between successive hazards. */
@@ -78,13 +85,27 @@ function overlaps(ax: number, ay: number, aw: number, ah: number, bx: number, by
 
 function addObstacle(state: RunnerState, random: () => number): void {
   const n = state.sequence++;
-  const kind: ObstacleKind = n % 7 === 5 ? 'note' : n % 5 === 3 ? 'fold' : n % 2 === 0 ? 'book' : 'tape';
-  const width = kind === 'book' ? 30 : kind === 'tape' ? 34 : kind === 'note' ? 48 : 42;
-  const height = kind === 'book' ? 37 : kind === 'tape' ? 25 : kind === 'note' ? 32 : 18;
+  const bonusPassage = n % 5 === 3;
+  const kind: ObstacleKind = bonusPassage ? 'book' : n % 7 === 5 ? 'note' : n % 2 === 0 ? 'book' : 'tape';
+  const width = kind === 'book' ? 30 : kind === 'note' ? 48 : 34;
+  const height = kind === 'book' ? 37 : kind === 'note' ? 32 : 25;
   const x = state.width + 40;
-  state.obstacles.push({ id: n, x, width, height, kind, used: false });
-  // A star above each obstacle rewards a well-timed jump; a fold has a higher arc.
-  state.inspirations.push({ id: n, x: x + width / 2, y: kind === 'fold' ? 106 : 79, taken: false });
+  state.obstacles.push({ id: n * 2, x, width, height, kind, used: false });
+  if (bonusPassage) {
+    // Put a harmless fold beyond the book. Landing on its face opens the higher arc.
+    const arrivalSpeed = Math.min(maximumRunnerSpeed(state.width),
+      Math.sqrt(state.speed ** 2 + 2 * RUNNER.acceleration * (x - state.playerX)));
+    const foldX = x + arrivalSpeed * .4 + 12;
+    const foldWidth = 42;
+    state.obstacles.push({ id: n * 2 + 1, x: foldX, width: foldWidth, height: 18, kind: 'fold', used: false, landingOnly: true });
+    for (const [index, time] of [.15, .32, .49].entries()) {
+      const starX = foldX + foldWidth / 2 + arrivalSpeed * time;
+      const starY = RUNNER.playerHeight / 2 + RUNNER.foldJumpSpeed * time - RUNNER.gravity * time ** 2 / 2;
+      state.inspirations.push({ id: n * 3 + index, x: starX, y: starY, taken: false });
+    }
+  } else {
+    state.inspirations.push({ id: n * 3, x: x + width / 2, y: 126, taken: false });
+  }
   const safeRandom = Math.min(1, Math.max(0, random()));
   state.untilSpawn = minimumRunnerGap(state.speed) / state.speed + .25 + safeRandom * .45;
 }
@@ -104,10 +125,15 @@ export function stepRunner(original: RunnerState, seconds: number, random: () =>
     state.speed = Math.min(maximumRunnerSpeed(state.width), RUNNER.initialSpeed + state.elapsed * RUNNER.acceleration);
     const travel = state.speed * dt;
     state.distance += travel;
+    let landed = false;
     if (state.velocity !== 0 || state.jumpHeight > 0) {
       state.jumpHeight = Math.max(0, state.jumpHeight + state.velocity * dt - RUNNER.gravity * dt * dt / 2);
       state.velocity -= RUNNER.gravity * dt;
-      if (state.jumpHeight === 0) state.velocity = 0;
+      if (state.jumpHeight === 0) {
+        state.velocity = 0;
+        state.landedAt = state.elapsed;
+        landed = true;
+      }
     }
     state.untilSpawn -= dt;
     if (state.untilSpawn <= 0) addObstacle(state, random);
@@ -116,14 +142,24 @@ export function stepRunner(original: RunnerState, seconds: number, random: () =>
       const horizontal = obstacle.x < state.playerX + RUNNER.playerWidth && obstacle.x + obstacle.width > state.playerX;
       if (!horizontal) continue;
       if (obstacle.kind === 'fold') {
-        if (!obstacle.used && state.jumpHeight < 8 && state.velocity <= 0) {
-          state.velocity = RUNNER.jumpSpeed * 1.08;
+        const footX = state.playerX + RUNNER.playerWidth / 2;
+        const hitFold = obstacle.landingOnly
+          ? landed && footX >= obstacle.x && footX <= obstacle.x + obstacle.width
+          : state.jumpHeight < 8 && state.velocity <= 0;
+        if (!obstacle.used && hitFold) {
+          state.velocity = RUNNER.foldJumpSpeed;
+          state.jumpBufferedUntil = 0;
           obstacle.used = true;
         }
       } else if (overlaps(state.playerX + 4, state.jumpHeight, RUNNER.playerWidth - 8, RUNNER.playerHeight - 6,
         obstacle.x + 3, 0, obstacle.width - 6, obstacle.height - 4)) {
         state.over = true;
       }
+    }
+    // A fold takes priority over a buffered ground jump on the same landing.
+    if (landed && !state.over && state.velocity === 0 && state.jumpBufferedUntil >= state.elapsed) {
+      state.velocity = RUNNER.jumpSpeed;
+      state.jumpBufferedUntil = 0;
     }
     for (const star of state.inspirations) {
       star.x -= travel;
