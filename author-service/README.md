@@ -68,7 +68,11 @@ npm run check:deploy
 ```sh
 npx wrangler d1 execute DB --remote --config wrangler.jsonc \
   --command "SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name"
-# 仅在上面列出 d1_migrations 时运行
+```
+
+仅在上面列出 `d1_migrations` 时查询迁移记录。
+
+```sh
 npx wrangler d1 execute DB --remote --config wrangler.jsonc \
   --command "SELECT name FROM d1_migrations ORDER BY id"
 ```
@@ -78,7 +82,11 @@ npx wrangler d1 execute DB --remote --config wrangler.jsonc \
 ```sh
 npx wrangler d1 migrations apply DB --remote --config wrangler.jsonc
 npm run deploy:secrets
-# 日常更新使用此命令，Wrangler 保留已有 Secrets
+```
+
+日常更新使用此命令，Wrangler 保留已有 Secrets。
+
+```sh
 npx wrangler deploy --config wrangler.jsonc
 ```
 

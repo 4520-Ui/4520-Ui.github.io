@@ -21,7 +21,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: node --test author-service/test/service.test.mjs
+      - run: node --test author-service/test/*.test.mjs
       - run: npm run build
         env:
           SITE_URL: https://${{ github.repository_owner }}.github.io
